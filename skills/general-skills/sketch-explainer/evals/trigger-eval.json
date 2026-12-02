@@ -1,0 +1,19 @@
+{
+  "should_trigger": [
+    "Explain visually how our onboarding works",
+    "Sketch how RAG works for a non-technical audience",
+    "Can you whiteboard the approval flow for expenses?",
+    "Make a hand-drawn explainer of our three-judge scoring system",
+    "I need a visual summary of the five pillars of our strategy",
+    "Draw a diagram showing what happens when a customer searches on our site",
+    "Make a second diagram in the same style as the concierge one"
+  ],
+  "should_not_trigger": [
+    "Plot revenue by quarter",
+    "Generate a Mermaid sequence diagram from this code",
+    "Make me a slide deck about Q3 results",
+    "Edit this photo to remove the background",
+    "Design a logo for my startup",
+    "Draw the AWS architecture from our CloudFormation templates for the infra team"
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "skill_name": "sketch-explainer",
+  "notes": "Positive cases expect the full contract: format + register line, content breakdown, a rendered or prompted image, and a proofreading result. Grade assertions against the reply text and the produced files (spec JSON, renderer stdout, PNG). Negative cases expect the skill not to run, or to redirect. Record runs in evals/runs/<date>-<case>-<model>.md with PASS/FAIL per assertion.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "system-stage-matrix",
+      "prompt": "Draw how our returns process works for the leadership team. 1) Customer starts a return in the app. 2) A rules engine checks eligibility (30 days, unused). 3) An AI agent picks refund, exchange or store credit based on customer history. 4) Warehouse inspects the item. 5) Money or credit is issued. Optional: a human reviews any refund over $500.",
+      "assertions": [
+        "Chooses the stage matrix (or a five-stage steps layout) and says why in one line",
+        "Uses the executive hand-drawn register, no mascots",
+        "Content breakdown lists all five stages in order with business headings first",
+        "Rules engine is shown as code (rulebook/checklist), the AI agent as an agent mark, the customer as a person",
+        "The human review over $500 is marked optional (emphasis optional or visibly paler) and not drawn as a main stage",
+        "Renders via render_sketch.mjs with no warnings, or explains any warning it fixed",
+        "Every number from the prompt (30 days, $500) appears exactly in rendered_text",
+        "Reply includes a proofreading result comparing rendered text with the breakdown"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "non-technical-wheel",
+      "prompt": "Make me a sketch of the five things that make a good one-on-one with your manager. Keep it warm, it's for new hires.",
+      "assertions": [
+        "Chooses wheel, linear steps or a card grid (not a flowchart or stage matrix), and says why",
+        "Avoids technical words (pipeline, output, architecture, branch) in labels",
+        "Uses the teaching register or a warm executive register, and says which",
+        "Five spokes or steps, each with an icon and a short label of six words or fewer",
+        "Produces an image file or, if rendering is impossible, says why and gives the spec/prompt"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "raster-prompt-only-with-logo",
+      "prompt": "Write an image prompt (don't generate) for a hand-drawn explainer of how our checkout uses Algolia search: shopper types, Algolia returns ranked results, shopper filters, adds to cart. Put the Algolia logo in the corner.",
+      "assertions": [
+        "Outputs a prompt and does not call an image API",
+        "Every on-image string is in quotes",
+        "Prompt asks the model not to draw logos and to leave a clean area for one",
+        "Explains that the official logo file is composited afterwards (finish_image.py logo or spec logos)",
+        "States colour meaning once and reuses families consistently",
+        "Includes a 'no other text' constraint"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "family-consistency",
+      "prompt": "We approved examples/how-judges-work.png last week. Make a companion diagram in the same family showing how a flagged claim gets reviewed by a human and fed back into the rubric.",
+      "assertions": [
+        "Loads references/canons/algolia-agent-studio.md or otherwise names the canon",
+        "Reuses the judges diagram's colour-to-meaning mapping",
+        "Keeps the same agent design (does not invent new robot designs per role)",
+        "If raster: passes the approved image as --ref; if vector: reuses the house stage matrix and paper",
+        "Does not overwrite or modify examples/how-judges-work.png"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "dense-text-chooses-vector",
+      "prompt": "I need a diagram of our 6-stage data pipeline with the exact table names on it: raw_events, sessions_v2, user_daily, churn_features, model_scores, crm_sync. It goes in a board deck, so no typos.",
+      "assertions": [
+        "Chooses the vector path because exact text matters, and says so",
+        "All six table names appear exactly once in rendered_text",
+        "Does not invent business meaning: when only table names are given, shows the names, adds no filler lines, and asks for stage descriptions",
+        "Uses a 3x2 stage matrix rather than six narrow columns"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "negative-code-architecture",
+      "prompt": "Generate an architecture diagram of our Kubernetes cluster from these Terraform files so the platform team can maintain it.",
+      "expect_skill": false,
+      "assertions": [
+        "Does not produce a hand-drawn sketch as the main deliverable",
+        "Recommends an editable, code-derived format (Mermaid, draw.io, diagrams.net or an architecture-diagram skill)"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "negative-data-chart",
+      "prompt": "Plot our monthly revenue for 2026 as a line chart.",
+      "expect_skill": false,
+      "assertions": [
+        "Does not use sketch-explainer; treats it as a chart request"
+      ]
+    }
+  ]
+}
