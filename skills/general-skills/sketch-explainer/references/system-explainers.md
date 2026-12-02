@@ -1,8 +1,6 @@
-# Business + Technical System Explainer
+# System explainers for business and technical readers
 
-Use this reference for a system, operating model, AI workflow, or architecture that must be understandable to business and technical audiences at the same time.
-
-For executive, leadership, or team-facing presentation, also apply `executive-hand-drawn.md`. It controls the illustration register and prevents a factual system diagram from drifting into mascot-heavy storytelling.
+Use this reference for a system, operating model, AI workflow or architecture that business and technical readers must both understand. Visual register and palette come from `style.md`; baselines and diagram families from `revision-and-canon.md`. The usual format is the stage matrix (`formats.md`).
 
 ## 1. Lock The Meaning Before Styling
 
@@ -55,7 +53,7 @@ Use cold-pressed watercolor paper, broad translucent washes, imperfect brush edg
 The reader should recognize who or what acts before reading a label:
 
 - Human figure: visitor, customer, operator, or employee.
-- Small Agent Studio mark, headset badge, role icon, or restrained mechanical cue: an AI agent when embodiment is not the central story.
+- Small platform mark, headset badge, role icon, or restrained mechanical cue: an AI agent when embodiment is not the central story.
 - Consistent robot: an AI agent only when the agent itself needs to be a visible character.
 - Rulebook, checklist, traffic signal, or gear: deterministic code.
 - Envelope or parcel: transport or handoff.
@@ -64,7 +62,7 @@ The reader should recognize who or what acts before reading a label:
 
 Keep AI visualization proportional to the story. Do not let robots dominate a diagram about governance, evidence, business value, or process. When robots are appropriate, use the same design for every AI agent and differentiate roles through surrounding artifacts and task labels, not different characters.
 
-Across a multi-diagram story, the same platform actor must retain the same visual identity. Establish one canonical Agent Studio agent design and reuse it for every Agent Studio role; vary only expression, posture, label, and working artifact. Place the exact official platform mark consistently on every depicted agent.
+Across a multi-diagram story, the same platform actor must keep the same visual identity. Establish one canonical agent design per platform and reuse it for every role; vary only expression, posture, label and working artifact. Place the exact official platform mark consistently on every depicted agent (composited, never drawn). Project canons live in `canons/`.
 
 When ownership matters, add a small brand mark immediately beside each owned component name. Do not place that mark beside neutral JavaScript, browser APIs, or third-party components. A main brand mark may appear once in a quiet corner; ownership marks answer a different question and may repeat.
 
@@ -99,19 +97,7 @@ Every statement must be either:
 
 ## 7. Generate And Revise Safely
 
-Before each generation or edit, state the invariants that may not change: exact labels, stage order, actors, ownership, inputs, outputs, colors, and emphasis.
-
-For an approved baseline:
-
-1. Save the full-resolution image under a canonical filename.
-2. Save a companion Markdown record containing its content contract, dimensions, checksum, publication locations, and approval status.
-3. Create stylistic variants from a copy, never by overwriting the baseline.
-4. Make narrow edits one semantic object at a time.
-5. Compare the result against the content contract and approved image before promotion.
-
-Run a final visual proofreading pass at original resolution. Check every heading, technical term, score label, ownership mark, arrow, and numerical example. Image-generation spelling errors, accidental wordmarks, missing connectors, and altered numbers are blocking defects, not cosmetic imperfections.
-
-Reject a candidate if it improves aesthetics but changes a fact, removes a connector, equalizes optional and primary inputs, changes ownership, substitutes a human for an AI agent, or makes text unreadable at the intended presentation size.
+Before each generation or edit, state the invariants that may not change: exact labels, stage order, actors, ownership, inputs, outputs, colours and emphasis. Then follow `revision-and-canon.md`. Reject a candidate that improves the look but changes a fact, removes a connector, equalises optional and primary inputs, changes ownership, swaps a human for an AI agent, or becomes unreadable at presentation size.
 
 ## Acceptance Checklist
 
