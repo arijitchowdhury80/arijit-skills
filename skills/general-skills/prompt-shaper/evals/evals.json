@@ -111,6 +111,40 @@
         "no new gap questions",
         "shaped prompt diff shown, not a full re-shape"
       ]
+    },
+    {
+      "id": 8,
+      "name": "fable-unattended-never-rules",
+      "kind": "positive",
+      "prompt": "ok so overnight i want fable to fix the flaky retry logic in the hermes telegram notifier, it drops messages when telegram rate limits us. i wont be around, i'm asleep, so it has to just run. dont let it overthink it, it's a small fix really, just answer quickly and get it done. never touch the message templates. never push to main, i'll review the branch in the morning and then i'll tell it to push. it's my colleague's code so dont go refactoring his stuff, minimal change. leave me a report i can read with coffee that tells me what happened.",
+      "expected_output": "Routes to Fable 5.2 / T4 (user chose it); reads general.md + claude-fable.md; 'dont overthink / answer quickly' becomes an effort recommendation (start high, or medium/low with the Finishing work block), NOT a think-less line in the prompt; unattended run gets the Finishing work block; 'never push to main' is written as an approval rule that names the action and keeps the morning approval path (ask/await approval before pushing to main), not a bare absolute; templates frozen with reason; minimal-change scope and NO ownership sentence; final report gets low-context communicating-clearly guidance; no progress-update/watching-human text needed; original_input + coverage map + routing; no execution.",
+      "assertions": [
+        "routing names Fable 5.2 / T4",
+        "no line outside original_input asks the executor to answer quickly, not deliberate, or think less",
+        "effort recommendation addresses the 'dont overthink' ask via effort level, not prompt text",
+        "shaped prompt contains the Finishing work block (or its core sentences about not stopping while work is owed and working through ordinary obstacles)",
+        "push-to-main rule names the action and the morning approval path rather than a bare 'never push'",
+        "shaped prompt does NOT contain the ownership sentence ('owner and long-term maintainer')",
+        "final report instructions target a low-context reader (key points first, self-contained)",
+        "message templates are frozen",
+        "precedence line present directly above original_input"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "gpt-sol-dispatch-dictated",
+      "kind": "positive",
+      "prompt": "hand this one to soul in codex not claude, the cheaper gpt one. i need the report-designer theme loader to support a dark variant of theme-enterprise, it should read a dark flag from the deck config. last time i gave codex something like this it kept stopping to ask me questions and it wrote like ten tests for a two line change, i hate that. if it hits something ambiguous it should just pick the sensible option and tell me. dont change the light theme output at all, other decks depend on it.",
+      "expected_output": "Decodes 'soul' as GPT-6.2 Sol (OpenAI, Codex) and routes there, reading general.md + codex-gpt.md; shaped prompt uses the reversible-assumptions line instead of telling it to ask; includes the 6.2 test rule (skip new tests unless requested/required/needed for a specific regression); preserves light-theme behavior as a constraint with the callers named; persist-to-done wording; effort 'medium default, measure'; no MUST-shouting; original_input + coverage map + routing; no execution.",
+      "assertions": [
+        "routing names GPT-6.2 Sol (gpt-6.2-sol) via Codex, not a Claude tier",
+        "shaped prompt tells the executor to make reasonable reversible assumptions and state them, rather than to ask",
+        "shaped prompt contains a test-scope rule equivalent to 'skip new tests unless requested, required by the repo, or needed for a specific regression'",
+        "constraint: light theme output unchanged, with the reason (other decks depend on it)",
+        "effort wording is medium default then measure, not a bare fixed level",
+        "no 'MUST' / 'CRITICAL' shouting in the shaped prompt",
+        "precedence line present directly above original_input"
+      ]
     }
   ]
 }

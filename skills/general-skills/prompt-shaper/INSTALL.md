@@ -33,4 +33,5 @@ Fires on inputs of 700+ chars (or 3+ paragraphs at 400+ chars); silent on slash 
 
 - 2026-07-03, iteration 1 (Fable 5): with-skill 35/35 assertions vs baseline 19/35.
 - 2026-10-12, reference rebuilt on the 5.5-series pages. Eval 2 (haiku-dispatch) re-baselined: old skill applied "haiku gets explicit numbered steps" and a fixed `low` effort, neither of which the Haiku 5.5 page supports. New cases: 4 (fable target with a show-your-reasoning ask), 5 to 7 (negative triggers). GREEN runs recorded in `evals/runs/`.
+- 2026-12-02, `claude-fable.md` moved to Fable 5.2 and `codex-gpt.md` to GPT-6.2 Astra/Sol (plus 6.1 Terra, 6 Luna); general.md gained lint rules 3 and 4. New cases 8 (Fable unattended run with "never" rules) and 9 (dictated "soul" dispatch to Codex): baseline 4/9 and 5/7, GREEN 9/9 and 7/7; regression cases 2 and 4 still 7/7. See `evals/runs/2026-12-02-RESULTS.md`.
 - Known improvement candidate: light repo/memory recon before composing (baseline runs occasionally discovered existing code the shaped prompt missed).

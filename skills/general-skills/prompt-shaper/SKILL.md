@@ -27,10 +27,10 @@ Ask ONLY questions whose answers change the prompt, batch them in one AskUserQue
 
 ## Step 3: Pick target model + apply its rules
 
-Determine who executes: this session's model, or a dispatched tier per the routing table in `~/.claude/rules/model-economics.md` (T1 haiku, T2 sonnet, T3 opus, T4 fable, Codex for GPT). Then read exactly two files from [reference/](reference/):
+Determine who executes: this session's model, or a dispatched tier per the routing table in `~/.claude/rules/model-economics.md` (T1 Haiku 5.5, T2 Sonnet 5.5, T3 Opus 5.5, T4 Fable 5.2, Codex for GPT: GPT-6.2 Astra or Sol, GPT-6.1 Terra, GPT-6 Luna; `codex-gpt.md` says which). Then read exactly two files from [reference/](reference/):
 
-1. `general.md`, always. Holds the shape rules and the two lint rules (no reasoning echo on any Claude 5-series model; no MUST-shouting for triggers).
-2. The target's file, `claude-haiku.md`, `claude-sonnet.md`, `claude-opus.md`, `claude-fable.md`, or `codex-gpt.md`.
+1. `general.md`, always. Holds the shape rules and the four lint rules (no reasoning echo; no MUST-shouting for triggers; no "think less" lines; rules carry their scope and exception).
+2. The target's file, `claude-haiku.md`, `claude-sonnet.md`, `claude-opus.md`, `claude-fable.md`, or `codex-gpt.md`. "Astra", "Sol" (often dictated as "Soul"), "Terra" and "Luna" are OpenAI GPT-6.x models: use `codex-gpt.md`.
 
 Apply that file's shaping rules and use its effort wording. Effort is always "start at the model default, then measure" unless the user named a level. Do not hand the executor a step-by-step procedure; give it a precise definition of done and output shape instead.
 
@@ -83,3 +83,8 @@ On approval: save the shaped prompt to `~/.claude/prompt-library/YYYY-MM-DD-<slu
 | "Think step by step", `<thinking>` tags, "show your reasoning" in the shaped prompt | Reasoning-echo refusal on Claude 5-series; ask for a short summary of actions instead |
 | Fixed effort level ("use low") | Model-default-then-measure wording from the reference file, unless the user named a level |
 | Retracted option still live because it sits in `<original_input>` | Precedence line above `<original_input>` |
+| "Be quick, don't overthink" passed through as a prompt line | Lower the effort level in the routing instead; Fable 5.2 ignores think-less lines |
+| User's "never do X without me" written as "Never do X" | "Ask before X" names the action and keeps the approval path open; a bare "never" is absolute on Fable 5.2 |
+| Ownership sentence ("you own this codebase") added to a minimal-change task | Use it only when the user wants restructuring; it overrides scope limits |
+| Standing "use subagents for everything" line | Say when subagents are worth it and that they cost tokens |
+| GPT target gets "ask if unclear" or old "be concise" lines | GPT-6.2 already leans concise and toward asking; use the reversible-assumptions line from `codex-gpt.md` |
