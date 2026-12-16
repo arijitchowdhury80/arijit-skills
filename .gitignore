@@ -53,3 +53,8 @@ docs-dark.html
 # Session and editor state
 SESSION.md
 pyrightconfig.json
+
+# Python environments and caches inside skills
+.venv/
+__pycache__/
+*.pyc

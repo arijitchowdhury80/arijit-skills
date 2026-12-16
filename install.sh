@@ -40,8 +40,9 @@ install_skill() {
   local skill_name
   skill_name=$(basename "$skill_dir")
   [ -f "$skill_dir/SKILL.md" ] || return 0
+  # Link, never copy: this repository is the one instance of every skill.
   rm -rf "$SKILLS_DIR/$skill_name"
-  cp -R "$skill_dir" "$SKILLS_DIR/$skill_name"
+  ln -s "$(cd "$skill_dir" && pwd)" "$SKILLS_DIR/$skill_name"
   echo "  ✓ $skill_name"
   TOTAL=$((TOTAL + 1))
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Learn from Media"
+  short_description: "Learn from YouTube, local recordings, transcripts and Instagram references"
+  default_prompt: "Use $learn-from-media to turn this source into evidence-linked notes, a guide, or lesson clips."
