@@ -10,6 +10,7 @@ A smart strategist or architect explained something by hand in a field notebook,
 - Charcoal ink (`#2B2B2B`) for lines, text and connectors. Slightly imperfect lines, disciplined hand lettering.
 - Pale watercolour washes that group meaning, with soft pigment pooling at the edges. Large stage areas have no hard dark border; small objects (chips, packets, books) may keep a fine ink outline.
 - Generous white space. Short labels. One icon per element.
+- Keep the whole composition inside the frame, with generous margins. Nothing cropped at any edge.
 - No glossy gradients, bevels, hard drop shadows, gold, or corporate-slide polish. A soft tonal change inside one wash, or a faint grounding shadow under a functional object, is fine.
 
 ## Palette: watercolour families
@@ -73,3 +74,4 @@ Reject the image if any answer is yes:
 - Does any colour mean two things, or does one group appear in two colours?
 - Is any object unexplained or redundant?
 - Is any official logo drawn by the model rather than composited?
+- Is anything cropped at an edge, or does the composition run off the frame?
