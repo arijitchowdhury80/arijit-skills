@@ -1,6 +1,6 @@
 ---
 name: record-knowledge
-description: "ALWAYS invoke when the user says 'record this', 'record-knowledge new', 'ingest', 'create a wiki', 'initialize a project wiki', 'log a build step', or 'capture this decision'. Also invoke proactively — without being asked — when an architectural decision is made, when research is read, when a build step completes, or when an open question is resolved. Use for all vault and knowledge operations: initializing project wikis, recording ADRs, ingesting research sources, and logging development history. Do NOT use spec-expander, wiki-update, or knowledge-base — this skill replaces all three."
+description: "ALWAYS invoke when the user says 'record this', 'record-knowledge new', 'ingest', 'create a wiki', 'initialize a project wiki', 'log a build step', or 'capture this decision'. Also invoke proactively — without being asked — when an architectural decision is made, when research is read, when a build step completes, or when an open question is resolved. Use for all vault and knowledge operations: initializing project wikis, recording ADRs, ingesting research sources, and logging development history."
 user-invocable: true
 ---
 
@@ -34,7 +34,7 @@ record-knowledge is the **vault-update layer** of My OS: it writes DEEP per-proj
 **Rule:** whenever you record something significant to a *project* wiki (a decision/ADR, a dev-log step, a pivot, a resolved/new open question, a new idea or exploratory direction, a status change), ALSO update the cross-project tracker for that project:
 
 - Invoke the **`project-tracker`** skill (it owns the rollup format), or do the equivalent inline:
-  - In vault `Projects/ArijitOS/My-Projects.md`: bump that project's `stage` / `health` / one-line description, and append a dated line to the progress log: `- YYYY-MM-DD: <Project> — <what changed> (<source: ADR / commit / dev-log>)`.
+  - In vault `Projects/AI-OS/My-Projects.md`: bump that project's `stage` / `health` / one-line description, and append a dated line to the progress log: `- YYYY-MM-DD: <Project> — <what changed> (<source: ADR / commit / dev-log>)`.
   - Mirror the status into memory `project-tracker-status.md`.
 - Keep `stage`/`health` as the fixed enums the dashboard expects (stage: idea|in-build|shipping|paused|idle|reference; health: on-track|at-risk|stalled|blocked|unknown).
 
@@ -50,7 +50,7 @@ Same structure for both project wikis and research domains:
 {vault-base}/{slug}/
   index.md            ← LLM reads FIRST. Navigation catalog. Always current.
   log.md              ← Append-only operation chronicle
-  CLAUDE.md           ← Schema governing this wiki
+  AGENTS.md           ← Schema governing this wiki
   raw/                ← Immutable source documents (never modified after write)
     assets/
   wiki/
@@ -143,11 +143,11 @@ Read this file first. It maps the entire wiki.
 # {Name} — Operation Log
 
 ## [{date}] new | {Name}
-Files touched: index.md, log.md, CLAUDE.md, wiki/overview.md, wiki/open-questions.md
+Files touched: index.md, log.md, AGENTS.md, wiki/overview.md, wiki/open-questions.md
 Notes: Wiki initialized
 ```
 
-**`CLAUDE.md`**
+**`AGENTS.md`**
 ```markdown
 # {Name} — Wiki Schema
 Type: {project | research domain}
@@ -285,7 +285,7 @@ Same as Operation 2 Step 2A.
 
 ### Step 3B: Read and ingest
 
-1. Read the source fully (WebFetch for URL, Read for file path).
+1. Read the source fully. For a URL: fetch with Scout (service localhost:8421, skill ~/.claude/skills/scout) by default; WebFetch only if Scout is unavailable, and say so. For a file path: Read.
 
 2. Write source summary to `wiki/sources/{slug}.md`:
 

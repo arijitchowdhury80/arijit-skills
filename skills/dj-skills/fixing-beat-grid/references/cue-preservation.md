@@ -1,0 +1,19 @@
+# Preserve cue markers separately from beat grids
+
+Read before retagging or replacing rendered audio. Cue markers are user data. Never remove `GEOB:CuePoints`, `GEOB:Serato Markers_`, or `GEOB:Serato Markers2` to avoid implementing timing transfer. An obsolete beat grid is a separate concern; cue preservation does not justify copying an incorrect grid.
+
+Use `scripts/cue_payloads.py` for narrowly supported **in-memory** payload inspection/retiming. It never writes audio or ID3. Mixed In Key CuePoints JSON uses fractional milliseconds; legacy Serato and Markers2 use integer milliseconds. Preserve each format's own indices, names, colors and precision; MIK energy names and Serato cue labels can differ intentionally. The helper fails on unknown formats/Markers2 loops; handle those explicitly before acceptance. Retain recovery originals.
+
+A fresh render needs a verified source-to-render mapping. A constant offset is valid only when matched across the content and at cues. Local timing edits require verified monotone anchors bracketing every cue/loop endpoint; whole-song duration ratios are insufficient. `piecewise_mapping` interpolates supplied anchors and rejects extrapolation, but does not establish that anchors are musically correct. Do not interpolate across unverified silences/discontinuities. Verify cue-specific event correspondence. Serato integer rounding adds at most 0.5 ms.
+
+Before replacement, require unchanged counts, indices, names and colors; mapped positions; independent reread of candidate tags; unchanged decoded audio after tagging; and receiving-application validation. Keep unsupported mappings unresolved rather than deleting cues. No full grid regeneration is implemented by this helper. Observed MIK BeatGrid JSON has second-based beats, tempo, source and algorithm; do not invent a new proprietary grid schema or falsely attribute edited grids to MIK.
+
+Release 0.1.9 adds `djprep.metadata.retag_tempo_render`. It transfers the three supported timed cue payloads through a verified monotone mapping, preserves static Key/Energy and ordinary ID3 metadata, omits stale BeatGrid/Serato analysis payloads, rejects unknown GEOB data, writes a new candidate atomically, rereads every cue payload, and proves that decoded audio is unchanged by retagging. Do not call it until the content timeline itself passes F020; a cue map cannot repair missing audio.
+
+Validation: 36 recovery tracks × 3 cue payloads passed exact identity and +358/−358 ms byte roundtrips. This is serialization evidence, not receiving-app or musical alignment certification. `python3 scripts/test_cue_payloads.py` checks labels/colors, precision, rejected formats/timestamps and mapping coverage. Full evidence: Bengali batch `analysis/cue-preservation/roundtrip-evidence.json`.
+
+Primary parser/serializer references: [Mixxx legacy markers](https://github.com/mixxxdj/mixxx/blob/main/src/track/serato/markers.cpp), [Mixxx Markers2](https://github.com/mixxxdj/mixxx/blob/main/src/track/serato/markers2.cpp). These are reverse-engineered implementations, not a Serato support guarantee. MIK JSON fields were observed in recovery originals; no authoritative MIK serializer specification was established.
+
+## Verified constant translation of an existing MIK grid
+
+`mik_grid_translation` preserves an observed MIK grid by adding one verified constant offset in seconds to each existing beat; it leaves tempo, algorithm and source unchanged. This is coordinate translation of original analysis, **not** grid regeneration or transfer of corrected DJ.Studio markers. Require a separate provenance note with original payload hash and verified audio offset. Menoka’s 473 original beats passed exact identity and inverse translation roundtrips. Do not apply this constant translation helper to locally stretched audio.

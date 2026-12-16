@@ -1,0 +1,104 @@
+<!--
+  Arijit / Algolia branded email shell.
+  Mobile-responsive, email-client-safe HTML skeleton for every send.
+
+  HOW TO USE
+  Do NOT hand-assemble and send this shell. Use `scripts/branded_send.py` (see SKILL.md Step 6).
+  It fills the slots below, fetches the signature live, and creates the Gmail draft.
+  Hand-assembly is what shipped unbranded mail before.
+
+  1. Replace {{PREHEADER}} with a 60-90 char inbox-preview line (hidden in body).
+  2. Replace {{BODY}} with the composed body, written per tone-of-voice and WritingSOPs.
+     Body copy uses <p>, <table> for hard numbers, <ul> for 3-5 bullets. NO em-dashes anywhere.
+  3. Replace {{SIGNATURE}} with the signature HTML fetched LIVE via
+     `gws gmail users settings sendAs list --params '{"userId":"me"}'` (the isDefault/isPrimary
+     entry's `signature` field, spliced verbatim, byte-for-byte, never reconstructed, never
+     restyled).
+  4. There is NO header logo image. Gmail distorted it however it was embedded (inline CID, data URI,
+     attachment), so it was dropped on 2026-10-05. The brand is carried by the Xenon accent bar, the brand
+     font and colors, and the live signature. Do not add an image to the header.
+  5. Send ONLY through `scripts/branded_send.py` (draft-only). It creates the Gmail DRAFT and renders a
+     PNG proof for a human to eyeball before send.
+
+  BRAND TOKENS BELOW ARE FALLBACK DEFAULTS, NOT SOURCE OF TRUTH.
+  Algolia's brand can change (blue today, something else tomorrow). Before every send, re-derive the
+  font family/weights and colors from the canonical brand-core/colors_and_type.css (pipeline step 3)
+  and overwrite the values in the <style> block below with the CURRENT ones. Do not ship the frozen
+  values here if the canonical CSS has moved on.
+  RULES BAKED IN (structure only, do not weaken):
+  - Font: whatever colors_and_type.css currently defines (was Sora 300/400/600 at last edit; no 700/italics then).
+  - Nebula Blue #0067F7 for links/accents; ink #000033 headlines; #2f3447 body; #5D6494 muted.
+  - viewport meta + text-size-adjust:100% + 16px body floor: iOS Mail otherwise auto-scales and
+    the email ships illegible on a phone (a real shipped-then-rejected failure).
+  - Single-column, max-width 600px, fluid on small screens.
+-->
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>&nbsp;</title>
+  <style>
+    /* FALLBACK tokens: overwrite from colors_and_type.css each send (see header). */
+    @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&display=swap');
+    html, body { margin:0 !important; padding:0 !important; width:100% !important; }
+    * { -ms-text-size-adjust:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+    body, table, td, p, a { font-family:'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    a { color:#0067F7; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { width:100%; background:#ffffff; }
+    .container { width:100%; max-width:640px; margin:0; background:#ffffff; }
+    .px { padding-left:0; padding-right:24px; }
+    .accent { height:4px; line-height:4px; font-size:4px; background:#0067F7; }
+    .body-copy { font-size:16px; line-height:1.6; font-weight:400; color:#2f3447; }
+    .body-copy h1 { font-size:22px; line-height:1.3; font-weight:600; color:#000033; margin:0 0 12px; }
+    .body-copy h2 { font-size:18px; line-height:1.35; font-weight:600; color:#000033; margin:24px 0 8px; }
+    .body-copy strong { font-weight:600; color:#000033; }
+    .body-copy table.data { border-collapse:collapse; width:100%; margin:16px 0; font-size:15px; }
+    .body-copy table.data th, .body-copy table.data td { border:1px solid #e1e4ec; padding:8px 12px; text-align:left; }
+    .body-copy table.data th { background:#f7f8fb; font-weight:600; color:#000033; }
+    .btn a { display:inline-block; background:#0067F7; color:#ffffff !important; font-size:16px; font-weight:600;
+             line-height:1; padding:14px 24px; border-radius:8px; text-decoration:none; }
+    .sig { padding-top:20px; }
+    .preheader { display:none !important; visibility:hidden; opacity:0; color:transparent; height:0; width:0; overflow:hidden; mso-hide:all; }
+    @media only screen and (max-width:620px) {
+      .container { width:100% !important; }
+      .px { padding-left:20px !important; padding-right:20px !important; }
+      .body-copy { font-size:16px !important; }
+    }
+  </style>
+</head>
+<body>
+  <span class="preheader">{{PREHEADER}}</span>
+  <!--
+    GMAIL-HARDENED STRUCTURE. Gmail's compose editor strips <style> blocks and flattens much inline
+    CSS when a draft is sent by hand. So every brand-critical element below uses PRESENTATIONAL HTML
+    that Gmail's sanitizer preserves: bgcolor="" attributes for fills, <font color=""> for colored
+    text, table attributes for layout. The <style> block above is progressive enhancement for clients
+    that keep it; nothing brand-critical depends on it. Do not move the accent color or link color
+    back into <style> or into style="" only.
+  -->
+  <table role="presentation" class="wrap" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff">
+    <tr>
+      <td align="left" style="padding:8px 0;">
+        <table role="presentation" class="container" width="100%" cellpadding="0" cellspacing="0" border="0" align="left" style="max-width:640px;">
+          <!-- accent bar (top of the email, no logo above it): bgcolor attribute survives Gmail, CSS background does not -->
+          <tr><td bgcolor="#0067F7" height="4" style="height:4px; line-height:4px; font-size:0;">&nbsp;</td></tr>
+          <!-- body: inline color on a plain element; Arial fallback since the Sora webfont does not load in mail -->
+          <tr>
+            <td class="body-copy" style="padding:26px 24px 26px 0; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.6; color:#111111;">
+              {{BODY}}
+              <!-- signature: live-fetched HTML spliced verbatim -->
+              <div class="sig" style="margin-top:24px; padding-top:20px;">
+                {{SIGNATURE}}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

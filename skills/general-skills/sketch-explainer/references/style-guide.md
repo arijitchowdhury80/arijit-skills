@@ -87,7 +87,7 @@ For a professional audience, also specify:
 
 When a diagram must match a specific brand/site, override the default pastels with that brand's palette and name each element's fill color EXPLICITLY in the prompt (per-box), rather than saying "pastel palette." Explicit per-box colors are what produce a clean, on-brand result.
 
-Proven recipe (verified 2026-07: the "One Audit, Two Fixes" diagram regenerated for scratchpad.chowmes.com's fresh palette):
+Proven recipe (verified 2026-07: the "One Audit, Two Fixes" diagram regenerated for a blog's fresh palette):
 - Warm off-white paper background (not stark white) reads more premium and matches paper-toned sites.
 - Assign one soft pastel fill per box, named directly (e.g. "soft blush-coral fill", "sunshine-yellow fill", "fresh pastel-green fill", "sky-blue fill", "soft lilac fill", "white fill").
 - One small icon per box, named (magnifying-glass, shield-check, broom, gear-and-check).

@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""
+bench-judge-build — build BLIND judge requests from a bench run's captures.
+
+For each corpus idx in the run, assembles one ai-judge-cli request:
+  - question   = "What is the main content of <url>?"
+  - panels[]   = one per contender (scout-default, scout-hardened, curl, webfetch),
+                 provider identity STRIPPED, panel order RANDOMIZED (seed=idx).
+  - sources[]  = the oracle (Playwright) render — the neutral answer key. The judge
+                 scores `coverage` (how much of the oracle the answer captured) and
+                 `grounding` (did the answer stay within the oracle vs emit junk).
+
+Writes per idx:
+  <run>/judge/<idx>.request.json   the blind request (fed to judgeCli)
+  <run>/judge/<idx>.keymap.json    {panelId: provider}  (judge never sees this)
+
+Usage: bench-judge-build --run <run-dir-or-id>
+"""
+
+import json
+import os
+import random
+import sys
+from pathlib import Path
+
+BENCH_HOME = Path(os.path.expanduser("~/.scout/bench"))
+CONTENDERS = ["scout-default", "scout-hardened", "curl", "webfetch"]
+CAP = 15000  # per-field char cap to bound judge tokens
+
+
+def resolve_run(arg):
+    p = Path(arg)
+    if p.is_dir():
+        return p
+    return BENCH_HOME / arg
+
+
+def read_cap(path):
+    if not path.exists():
+        return None
+    t = path.read_text(errors="replace")
+    return t[:CAP]
+
+
+def load_corpus_map():
+    corpus = BENCH_HOME / "corpus.tsv"
+    m = {}
+    for line in corpus.read_text().splitlines():
+        if not line.strip() or line.startswith("idx\t"):
+            continue
+        parts = line.split("\t")
+        if len(parts) >= 3:
+            m[parts[0].strip()] = {"url": parts[1].strip(), "class": parts[2].strip()}
+    return m
+
+
+def main(argv):
+    if "--run" not in argv:
+        print("usage: bench-judge-build --run <run-dir-or-id>", file=sys.stderr)
+        return 2
+    run_dir = resolve_run(argv[argv.index("--run") + 1])
+    judge_dir = run_dir / "judge"
+    judge_dir.mkdir(parents=True, exist_ok=True)
+    corpus = load_corpus_map()
+
+    # idxs present in this run = any idx with an oracle capture
+    idxs = sorted({p.name.split("-")[0]
+                   for p in run_dir.glob("*-oracle.txt")}, key=lambda x: int(x))
+    built, skipped = 0, []
+
+    for idx in idxs:
+        meta = corpus.get(idx, {})
+        url = meta.get("url", f"idx-{idx}")
+        oracle = read_cap(run_dir / f"{idx}-oracle.txt")
+        if not oracle or len(oracle.strip()) < 50:
+            skipped.append((idx, "oracle empty/too small — judge would be inconclusive"))
+            continue
+
+        # collect available contenders
+        avail = []
+        for prov in CONTENDERS:
+            txt = read_cap(run_dir / f"{idx}-{prov}.txt")
+            if txt is not None and txt.strip():
+                avail.append((prov, txt))
+            else:
+                avail.append((prov, "(no content captured — this fetcher returned nothing)"))
+
+        # randomize panel order, blind labels
+        rnd = random.Random(int(idx))
+        rnd.shuffle(avail)
+        panels, keymap = [], {}
+        for i, (prov, txt) in enumerate(avail, start=1):
+            pid = f"P{i}"
+            keymap[pid] = prov
+            panels.append({
+                "panelId": pid,
+                "label": "fetched-response",
+                "answer": txt,
+                "sources": [{
+                    "id": "S1",
+                    "title": f"Browser render of {url}",
+                    "url": url,
+                    "text": oracle,
+                }],
+            })
+
+        request = {
+            "question": (
+                f"What is the main textual content of the web page {url}? "
+                f"The response below was produced by an automated web fetcher. "
+                f"Judge how completely and cleanly it captured the page's primary "
+                f"content, using the browser render in the sources as the reference "
+                f"for what the page actually contains."
+            ),
+            "panels": panels,
+            "rounds": 1,
+        }
+        (judge_dir / f"{idx}.request.json").write_text(json.dumps(request, indent=2))
+        (judge_dir / f"{idx}.keymap.json").write_text(json.dumps(keymap, indent=2))
+        built += 1
+
+    print(f"built {built} judge requests -> {judge_dir}")
+    if skipped:
+        print("skipped (oracle unusable):")
+        for idx, why in skipped:
+            print(f"  idx {idx}: {why}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

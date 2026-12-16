@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mixin Key Cleanup"
+  short_description: "Analyze tracks and verify clean music metadata"
+  default_prompt: "Use $mixin-key-cleanup to analyze and clean this batch of tracks, preserving Grouping, audio and user cues."

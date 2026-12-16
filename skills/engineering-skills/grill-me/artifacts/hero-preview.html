@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue:#003DFF;--blue-100:#e6ecff;--blue-050:#f2f5ff;--ink:#021046;--dark:#0b0f22;
+  --g050:#f7f8fb;--g100:#eef0f5;--g400:#9aa1b2;--g500:#6b7280;--card:#fff;--fg1:var(--ink);--fg4:var(--g400);
+  --r-md:8px;--pill:999px;--lst:-0.02em;--lsw:.14em;--font:"Sora",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{font-family:var(--font);background:#e9edf5;margin:0;padding:28px;color:var(--ink)}
+h1{font-size:19px;margin:0 0 4px}.sub{color:#5b6478;font-size:13px;margin:0 0 22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;max-width:1180px}
+.card{background:var(--card);border-radius:16px;padding:22px;overflow:hidden;box-shadow:0 10px 24px rgba(2,16,70,.09);position:relative}
+.vlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin:0 0 14px}
+/* preview classes (verbatim from the app) */
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:var(--lsw);font-weight:600}
+.pv-hero{background:linear-gradient(120deg,#0b0f22,#14204d);color:#fff;margin:0;padding:22px;border-radius:12px}
+.pv-hero.solid{background:var(--blue)}
+.pv-hero .eyb{color:#8fa6ff}
+.pv-hero h3{color:#fff;font-size:22px;line-height:1.1;letter-spacing:var(--lst);margin:8px 0 6px}
+.pv-hero h3.big{font-size:30px}
+.pv-hero p{color:#c3cdf5;font-size:12.5px;margin:0 0 12px}
+.pv-btns{display:flex;gap:8px}.pv-btns.center{justify-content:center}
+.pv-btn{font-size:11px;font-weight:600;padding:7px 14px;border-radius:var(--r-md)}
+.pv-btn.p{background:var(--blue);color:#fff}.pv-hero.solid .pv-btn.p{background:#fff;color:var(--blue)}
+.pv-btn.s{background:rgba(255,255,255,.14);color:#fff}
+.pv-hero.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.pv-hero.center{text-align:center}.pv-hcol{min-width:0}
+.pv-media-demo{width:100%;min-height:170px;border-radius:12px;background:linear-gradient(120deg,#16205a,#00B6FF);display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:11px;font-weight:600}
+.pv-hero .pv-mediawrap{margin-top:14px}
+.pv-hero .pv-logotxt{display:inline-block;font-size:11px;color:#c3cdf5;margin-bottom:8px}
+.pv-hero.center .pv-logotxt{display:block}
+.pv-form{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:150px}
+.pv-fi{height:14px;border-radius:4px;background:rgba(255,255,255,.16)}
+.pv-form label{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:rgba(255,255,255,.7);display:block;margin-top:2px}
+.pv-formcard{background:#fff;border-radius:12px;padding:14px;color:#0b0f22}
+.pv-formcard .pv-fh{font-size:12px;color:#0b0f22;margin:0 0 10px;font-weight:600}
+.pv-formcard label{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#5b6478;display:block;margin-bottom:3px}
+.pv-fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pv-fi.d{height:16px;background:#eef1f7;border:1px solid #dfe3ec}
+</style></head>
+<body>
+<h1>Whale hero module — 5 style variants (static render of the built slice)</h1>
+<p class="sub">Same CSS + markup the app produces. Sample = Ralph Lauren copy. The teal gradient block is where the live Jahia image/video renders at runtime.</p>
+<div class="grid">
+
+  <div class="card"><p class="vlabel">Variant 0 · Hero + image, 2 CTAs</p>
+    <div class="pv-hero split"><div class="pv-hcol"><span class="eyebrow eyb">Ralph Lauren + Algolia</span><h3>Increase conversion at a global scale</h3><p>Deliver faster, more relevant, consistent discovery</p><div class="pv-btns"><span class="pv-btn p">Request demo</span><span class="pv-btn s">Get started</span></div></div><div class="pv-hcol"><div class="pv-media-demo">▶ live Jahia asset</div></div></div>
+  </div>
+
+  <div class="card"><p class="vlabel">Variant 1 · Single column, title + subtitle</p>
+    <div class="pv-hero center"><span class="pv-logotxt">🔖 Ralph Lauren × Algolia</span><span class="eyebrow eyb">Ralph Lauren + Algolia</span><h3>Increase conversion at a global scale</h3><p>Deliver faster, more relevant, consistent discovery</p><div class="pv-mediawrap"><div class="pv-media-demo">▶ live Jahia asset</div></div></div>
+  </div>
+
+  <div class="card"><p class="vlabel">Variant 2 · Form in hero, single column</p>
+    <div class="pv-hero split"><div class="pv-hcol"><span class="pv-logotxt">🔖 Ralph Lauren × Algolia</span><h3>Increase conversion at a global scale</h3><p>Deliver faster, more relevant, consistent discovery</p></div><div class="pv-hcol"><div class="pv-form"><label>First name</label><div class="pv-fi"></div><label>Last name</label><div class="pv-fi"></div><label>Email</label><div class="pv-fi"></div><label>Company</label><div class="pv-fi"></div><span class="pv-btn p" style="margin-top:6px">Get the report</span></div></div></div>
+  </div>
+
+  <div class="card"><p class="vlabel">Variant 3 · Form in hero, two-column</p>
+    <div class="pv-hero split"><div class="pv-hcol"><span class="pv-logotxt">🔖 Ralph Lauren × Algolia</span><h3>Increase conversion at a global scale</h3><p>Deliver faster, more relevant, consistent discovery</p></div><div class="pv-hcol"><div class="pv-formcard"><p class="pv-fh">Download the report</p><div class="pv-fgrid"><div><label>First name</label><div class="pv-fi d"></div></div><div><label>Last name</label><div class="pv-fi d"></div></div><div><label>Email</label><div class="pv-fi d"></div></div><div><label>Company</label><div class="pv-fi d"></div></div></div><span class="pv-btn p" style="margin-top:10px">Get the report</span></div></div></div>
+  </div>
+
+  <div class="card" style="grid-column:1/-1"><p class="vlabel">Variant 4 · Kelly-blue background (solid)</p>
+    <div class="pv-hero solid center"><span class="pv-logotxt">🔖 Ralph Lauren × Algolia</span><span class="eyebrow eyb" style="color:#dbe3ff">Personalized, AI-driven search and discovery for</span><h3 class="big">Ralph Lauren</h3><p style="color:#e4ebff">What happens when you leverage powerful AI search from a Gartner Magic Quadrant leader?</p><div class="pv-btns center"><span class="pv-btn p">Request demo</span></div></div>
+  </div>
+
+</div>
+</body></html>

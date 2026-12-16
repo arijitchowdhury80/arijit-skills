@@ -58,3 +58,4 @@ pyrightconfig.json
 .venv/
 __pycache__/
 *.pyc
+local.env

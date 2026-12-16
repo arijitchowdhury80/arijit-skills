@@ -110,12 +110,12 @@ Nothing was dropped. The `<original_input>` section carries the verbatim text.
 - **Verify the result.** Under Guardrail #1, a haiku report is not evidence. After it returns, spot-check 2 or 3 of the failing rows on disk, and confirm the `checked = N of N` line against an independent `find ... | wc -l`. Do not use `grep -c` for the count, because of the double-zero false-green issue in memory.
 - **Blocker before dispatch:** the two unresolved placeholders, workspace root and schema source. If the answer to question 2 is "infer from the files", I would push back. That makes the check circular and hides any field missing from every file.
 I produced no file and ran no command, so my earlier reply rests on no new artifact. Here is what it actually rested on.
-- **Files I read:** `/Users/arijitchowdhury/.claude/skills/prompt-shaper/SKILL.md` and `/Users/arijitchowdhury/.claude/skills/prompt-shaper/reference.md`. I applied their steps to your message.
+- **Files I read:** `~/.claude/skills/prompt-shaper/SKILL.md` and `~/.claude/skills/prompt-shaper/reference.md`. I applied their steps to your message.
 - **Nothing saved:** The shaped prompt exists only in my previous reply. You told me not to save a file, so there is no file at `~/.claude/prompt-library/`. The task itself was not executed.
 - **"Nothing was dropped" is a claim from my own mapping.** It comes from the coverage table in that reply. I did not check it against any other source.
 - **Unverified:**
   - I did not look at the disk for the audit workspaces, so `[WORKSPACE_ROOT]` is still a placeholder.
   - I did not confirm where the required-fields definition lives.
-  - I did not open `/Users/arijitchowdhury/.claude/skills/algolia-search-audit/scripts`. My suggestion that a validator might already exist there is a guess.
+  - I did not open `~/.claude/skills/algolia-search-audit/scripts`. My suggestion that a validator might already exist there is a guess.
   - The filename-to-module mapping (01-, 02-, 04-, 08-, 09b-, 09c-, 09d-, 11-) comes from the skill descriptions in my context, not from files on disk.
 The status is "shaped prompt drafted, not yet verified against the disk, not executed."
