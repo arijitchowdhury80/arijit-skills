@@ -1,0 +1,121 @@
+{
+  "title": "How Three Judgments Become One Accountable Score",
+  "subtitle": "Semantic judgment by agents. Mechanical governance by code.",
+  "width": 1800,
+  "layout": {
+    "type": "stage-matrix",
+    "cols": 3
+  },
+  "stages": [
+    {
+      "family": "orange",
+      "rail": "Freeze",
+      "heading": "Freeze one fair starting point",
+      "sub": "Frozen evaluation packet",
+      "icon": "folder-lock",
+      "items": [
+        {
+          "icon": "circle-help",
+          "text": "Visitor question"
+        },
+        {
+          "icon": "circle-check",
+          "text": "Final Agent Studio answer"
+        },
+        {
+          "icon": "search",
+          "text": "Ordered retrieved evidence"
+        },
+        {
+          "icon": "hash",
+          "text": "Answer + evidence hashes"
+        }
+      ],
+      "note": "One answer, frozen before judging, identical for all judges."
+    },
+    {
+      "family": "blue",
+      "rail": "Review",
+      "heading": "Review it from three independent viewpoints",
+      "sub": "Three parallel Agent Studio judges",
+      "icon": "users",
+      "items": [
+        "Skeptic: looks hardest for risk and unsupported claims",
+        "Referee: applies the literal rubric neutrally",
+        "Advocate: rewards genuine value, never excuses fabrication"
+      ],
+      "note": "Same evidence + same rubric + different lens."
+    },
+    {
+      "family": "blue",
+      "rail": "Score",
+      "heading": "Score the same four qualities",
+      "sub": "Four shared semantic scores, each 0-10",
+      "icon": "gauge",
+      "items": [
+        "Grounding: meaning supported?",
+        "Completeness: whole question answered?",
+        "Depth: explanation developed?",
+        "Relevance: focused and useful?"
+      ]
+    },
+    {
+      "family": "green",
+      "rail": "Verify",
+      "heading": "Let code verify the process",
+      "sub": "Deterministic validation",
+      "icon": "clipboard-check",
+      "items": [
+        "Correct report structure",
+        "Every cited evidence ID exists",
+        "Scores are 0-10",
+        "Same packet hash"
+      ],
+      "note": "Code checks integrity and arithmetic; it does not decide whether a claim is true."
+    },
+    {
+      "family": "yellow",
+      "rail": "Combine",
+      "heading": "Build consensus with safeguards",
+      "sub": "Composite score + governance",
+      "icon": "scale",
+      "items": [
+        {
+          "icon": "chart-bar",
+          "text": "Dimension means"
+        },
+        {
+          "icon": "users",
+          "text": "Cross-judge agreement"
+        },
+        {
+          "icon": "triangle-alert",
+          "text": "Two judges agree on an unsupported claim: flag for review"
+        }
+      ]
+    },
+    {
+      "family": "purple",
+      "rail": "Explain",
+      "heading": "Show trust, not just a number",
+      "sub": "Confidence + reports + claims to review",
+      "icon": "badge-check",
+      "items": [
+        "Confidence 7.6 / 10",
+        "Four dimension bars",
+        "Each judge's report",
+        "Claims to review"
+      ],
+      "note": "Judging is asynchronous; it never hides or delays the answer."
+    }
+  ],
+  "footer": [
+    "Agent Studio in a new light",
+    "Three independent judges evaluate the work of another agent, on the same shared evidence."
+  ],
+  "seed": "judges-v1",
+  "legend": {
+    "blue": "AI judges",
+    "green": "Deterministic code"
+  }
+}

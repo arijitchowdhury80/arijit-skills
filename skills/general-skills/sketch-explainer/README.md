@@ -1,122 +1,69 @@
 # Sketch Explainer
 
-Create professional, hand-drawn visual explainers that make a system understandable to both business and technical audiences.
+Hand-drawn, executive-ready explainer diagrams that make a system, process or idea understandable to business and technical readers at once.
 
-Sketch Explainer is not a generic cartoon generator. It turns an approved body of facts into a clear visual story, selects an appropriate diagram structure, writes a production-ready image prompt, and can generate the final raster image when an image tool is available.
+It turns an approved set of facts into a visual story, picks the right structure, and renders it in one of two ways:
 
-## What it creates
+- **Vector (default):** an exact-text, editable sketch (PNG + SVG + HTML) from a short JSON spec. No API key, no misspellings, same spec gives the same picture.
+- **Raster:** an illustrated image from Gemini or OpenAI image models, for people, characters and metaphors, with a required proofreading pass.
 
-- Executive-friendly system and operating-model explainers
-- Technical concepts expressed in business-readable language
-- Process flows, decision trees, layered systems, comparison grids, wheels, and concept maps
-- Consistent diagram families for a product, program, or presentation
-- Image prompts that can be handed to an image model or human illustrator
-- Final images when the runtime provides image generation or `GEMINI_API_KEY`
-
-## Core design contract
-
-Every professional explainer follows the same rules:
-
-1. **Meaning before styling.** Lock the facts, stage order, ownership, inputs, outputs, and connectors before changing the visual treatment.
-2. **Business meaning first.** Use a plain-language stage heading, followed by a smaller technical subheading naming the mechanism.
-3. **Color carries meaning.** One semantic group owns one watercolor family everywhere it appears. Color is not rotated merely for decoration.
-4. **Hand-drawn does not mean cartoon.** The default professional register uses disciplined ink, restrained figures, functional objects, pale watercolor washes, and generous white space.
-5. **Characters are supporting notation.** Use people or agents only when they explain ownership, interaction, or role. Avoid mascot-heavy storytelling.
-6. **Brand assets are exact.** Never ask an image model to redraw a company logo. Composite the official asset deterministically after generation.
-7. **Recurring actors stay consistent.** The same platform, agent family, storage object, packet, or interface must remain recognizable across related diagrams.
-8. **Approved baselines are protected.** Make variants from a copy, preserve semantic invariants, and verify the final image at original resolution before promotion.
-
-## Illustration registers
-
-| Register | Use it for | Visual treatment |
-|---|---|---|
-| **Executive hand-drawn** | Leadership, architecture, governance, strategy, team communication | Restrained editorial sketch, sparse figures, functional icons, quiet watercolor grouping |
-| **Teaching sketch** | Onboarding, learning, public explanation | Warmer and slightly more expressive, with a few visual metaphors |
-| **Character-led explainer** | Stories where human or agent interaction is the subject | Recurring characters carry the narrative; use only when explicitly justified |
-
-The executive hand-drawn register is the default for professional work.
-
-## Supported structures
-
-| Structure | Best for |
+| Vector render (exact text, from `examples/specs/how-judges-work.vector.json`) | Approved raster (illustrated) |
 |---|---|
-| **Linear steps** | Ordered sequences and tutorials |
-| **Flowchart** | Decisions, branching, and conditional paths |
-| **Layered stack** | Architecture layers and dependency relationships |
-| **Grid / matrix** | Parallel stages, comparisons, and 2x2 or 2x3 systems |
-| **Wheel** | Equal components surrounding one central concept |
-| **Concept map** | Rich associations and topic landscapes |
+| [![Vector render](examples/how-judges-work-vector.jpg)](examples/how-judges-work-vector.jpg) | [![Raster](examples/how-judges-work.png)](examples/how-judges-work.png) |
 
-Dense four-to-six-stage systems should usually use a 2x2 or 2x3 narrative matrix instead of narrow vertical columns. The reader should understand the whole journey before entering the implementation details.
+## Core rules
 
-## Example output
+1. **Meaning before styling.** Lock the content contract (stages, labels, actors, ownership, inputs, outputs, emphasis) before drawing.
+2. **Business meaning first.** Plain-language heading, then a smaller technical subheading.
+3. **Colour carries meaning.** One watercolour family per group, reused everywhere that group appears.
+4. **Hand-drawn is not cartoon.** Functional objects, sparse figures, quiet washes, generous white space.
+5. **Logos are exact.** Composited from the official file, never drawn by a model.
+6. **Families stay consistent.** Recurring actors and colours follow a canon; approved baselines are never overwritten.
+7. **Proofread everything.** Every visible string is checked against the contract before delivery.
 
-These two approved diagrams demonstrate the current visual system and its cross-asset consistency rules:
+## Structures
 
-### Personalized concierge engagement
+Stage matrix (the house signature: title, lifecycle rail, 2x2 or 3x2 stage panels), linear steps, flowchart, layered stack, wheel, grid or 2x2, concept map. See `references/formats.md`.
 
-![How personalized concierge engagement works](examples/how-personalized-concierge-engagement-works.png)
+## Quick start
 
-### Three-judge quality framework
+```bash
+# Vector: needs Node 18+ and Playwright with Chromium
+node scripts/render_sketch.mjs examples/specs/how-judges-work.vector.json --out sketch_explainer_output/judges
+node scripts/render_sketch.mjs --list-icons
 
-![How judges work](examples/how-judges-work.png)
+# Raster: needs GEMINI_API_KEY or OPENAI_API_KEY in the environment
+pip install -U google-genai openai pillow
+python3 scripts/generate_image.py --prompt-file prompt.txt --aspect 3:2 --size 2K --out sketch_explainer_output/diagram.png
 
-The examples are reference outputs, not hard-coded templates. Their subject matter is project-specific; the reusable method is encoded in `SKILL.md` and the reference files.
+# Finishing
+python3 scripts/finish_image.py logo diagram.png --logo official-mark.png --corner top-right --height 64
+python3 scripts/finish_image.py tiles diagram.png --grid 3x2 --out-dir proof/
+python3 scripts/finish_image.py baseline diagram.png --contract contract.md
+```
 
-## How to use it
-
-Ask naturally, for example:
-
-- `Draw how this architecture works for executives and engineers.`
-- `Explain this six-stage process as a professional hand-drawn diagram.`
-- `Turn this workflow into a 2x2 visual with business headings and technical subheadings.`
-- `Create a second diagram that uses the same agents, colors, and visual language as the approved first diagram.`
-
-The skill returns:
-
-1. The selected diagram format and why it fits
-2. A structured topic breakdown for factual review
-3. A detailed image-generation prompt
-4. A second variant only when requested
-5. The generated image when requested and supported
+Never put API keys in the skill folder.
 
 ## File map
 
 | Path | Purpose |
 |---|---|
-| [`SKILL.md`](SKILL.md) | Runtime instructions and the complete visual-generation workflow |
-| [`references/business-technical-system.md`](references/business-technical-system.md) | Content contract for business and technical system explainers |
-| [`references/executive-hand-drawn.md`](references/executive-hand-drawn.md) | Professional middle ground between sterile architecture and cartoon illustration |
-| [`references/style-guide.md`](references/style-guide.md) | Durable visual language, semantic color, and quality rules |
-| [`references/format-selection.md`](references/format-selection.md) | Decision guide for selecting a diagram structure |
-| [`references/grid.md`](references/grid.md) | Grid, 2x2, and 2x3 layout guidance |
-| [`references/flowchart.md`](references/flowchart.md) | Decision and branching layouts |
-| [`references/linear-steps.md`](references/linear-steps.md) | Sequential process layouts |
-| [`references/layered-stack.md`](references/layered-stack.md) | Layer and dependency layouts |
-| [`references/wheel.md`](references/wheel.md) | Hub-and-spoke layouts |
-| [`references/concept-map.md`](references/concept-map.md) | Association and landscape layouts |
-| [`scripts/generate_image.py`](scripts/generate_image.py) | Optional Gemini image-generation helper |
-| [`examples/`](examples/) | Approved reference outputs demonstrating the current visual system |
+| `SKILL.md` | Runtime workflow |
+| `references/formats.md` | Choosing a structure; raster prompt skeleton |
+| `references/style.md` | Palette, registers, actors, language, acceptance test |
+| `references/system-explainers.md` | Content contract for business + technical system diagrams |
+| `references/vector-renderer.md` | Scene spec reference |
+| `references/raster-prompting.md` | Image-model prompts, text budget, edits, logos, proofreading |
+| `references/revision-and-canon.md` | Baselines, revisions, diagram families |
+| `references/canons/` | Project-specific canons (Algolia Agent Studio) |
+| `scripts/render_sketch.mjs` + `scripts/sketch_kit/` | Vector renderer (rough.js MIT, Kalam OFL, Lucide ISC; licences in `sketch_kit/licenses/`) |
+| `scripts/generate_image.py` | Raster generation and edits (Gemini or OpenAI) |
+| `scripts/finish_image.py` | Logo compositing, proofreading tiles, baseline records |
+| `evals/` | Behaviour evals and trigger set |
+| `examples/` | Approved images and a vector spec |
 
-## Generate an image locally
+## Changelog
 
-The agent should use the host runtime's native image tool when available. The bundled fallback requires Python, `google-genai`, and `GEMINI_API_KEY`:
-
-```bash
-pip install google-genai
-export GEMINI_API_KEY="..."
-python3 scripts/generate_image.py "<full image prompt>"
-```
-
-Generated files are written to `sketch_explainer_output/` in the current working directory. Never place API keys inside the skill folder.
-
-## Validation
-
-Validate the skill structure after changing instructions or references:
-
-```bash
-python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py \
-  skills/general-skills/sketch-explainer
-```
-
-For a final diagram, validation is visual as well as structural: inspect the original-resolution image, compare every label and connector with the approved factual baseline, verify official logos, and reject unexplained changes in emphasis or ownership.
+- **v3 (2026-12):** vector renderer with exact text; one palette and style file (old bright pastels retired as defaults); stage matrix as a first-class format; raster script rebuilt for current Gemini and OpenAI image models with reference images, aspect and size; logo compositing, proofreading tiles and baseline records as scripts; Agent Studio specifics moved to a canon file; evals added.
+- **v2 (2026-08):** executive hand-drawn register, watercolour families, business + technical contract.
+- **v1 (2026-06):** six whiteboard formats and Gemini image script.
