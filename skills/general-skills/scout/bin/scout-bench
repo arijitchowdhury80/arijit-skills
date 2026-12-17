@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""
+scout-bench — capture stage of the Scout-vs-the-world fetch benchmark.
+
+Per corpus URL, runs the SCRIPTABLE providers and writes raw captures:
+    A = scout-default   (no JS, respect robots)
+    B = scout-hardened  (use_js + delay + robots-off if entitled, redirect-followed)
+    C = curl            (raw HTML, the floor)
+    oracle = Playwright headless render (the answer key; via bench-oracle.js)
+
+WebFetch (provider D, the incumbent) is an AGENT tool — captured separately by the
+agent/subagent and dropped into the same run dir as <idx>-webfetch.txt.
+
+Outputs:
+    <run>/<idx>-<provider>.txt     raw capture per provider
+    <run>/results.jsonl            one row per (idx, provider): success, ms, bytes, status
+
+Usage:
+    scout-bench --runid <id> [--only 1,2,3] [--providers A,B,C,oracle]
+    (default: all corpus rows, providers A,B,C,oracle)
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+SCOUT_HOME = Path(os.path.expanduser("~/.scout"))
+BENCH_HOME = SCOUT_HOME / "bench"
+CORPUS = BENCH_HOME / "corpus.tsv"
+CONFIG_PATH = SCOUT_HOME / "fetch-config.json"
+ORACLE_JS = Path(os.path.expanduser("~/.claude/skills/scout/bin/bench-oracle.js"))
+SCOUT_BASE = os.environ.get("SCOUT_BASE_URL", "http://localhost:8421")
+API_KEY = os.environ.get("SCOUT_API_KEY", "dev-key")
+
+SCOUT_DEFAULT_TIMEOUT = 45
+SCOUT_HARDENED_TIMEOUT = 90
+CURL_TIMEOUT = 30
+ORACLE_TIMEOUT_MS = 35000
+
+
+def eprint(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def load_corpus():
+    rows = []
+    for line in CORPUS.read_text().splitlines():
+        if not line.strip() or line.startswith("idx\t"):
+            continue
+        parts = line.split("\t")
+        if len(parts) < 4:
+            continue
+        rows.append({"idx": parts[0].strip(), "url": parts[1].strip(),
+                     "class": parts[2].strip(), "entitled": parts[3].strip() == "1"})
+    return rows
+
+
+def domain_of(url):
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def markdown_of(payload):
+    for k in ("markdown", "clean_markdown", "raw_markdown"):
+        v = payload.get(k)
+        if isinstance(v, str) and v.strip():
+            return v
+    return ""
+
+
+def scout_scrape(url, params, timeout_s):
+    body = {"url": url}
+    body.update(params)
+    req = urllib.request.Request(
+        f"{SCOUT_BASE}/scrape", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "X-API-Key": API_KEY},
+        method="POST")
+    start = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as r:
+            payload = json.loads(r.read().decode())
+        return payload, int((time.time() - start) * 1000), None
+    except Exception as e:
+        return None, int((time.time() - start) * 1000), str(e)
+
+
+def resolve_final_url(url, timeout=20):
+    try:
+        out = subprocess.run(
+            ["curl", "-sL", "-o", "/dev/null", "--max-time", str(timeout),
+             "-A", "sfetch/1.0", "-w", "%{url_effective}", url],
+            capture_output=True, text=True, timeout=timeout + 5)
+        return out.stdout.strip() or url
+    except Exception:
+        return url
+
+
+def curl_raw(url, timeout=CURL_TIMEOUT):
+    start = time.time()
+    try:
+        out = subprocess.run(
+            ["curl", "-sL", "--max-time", str(timeout), "-A",
+             "Mozilla/5.0 (benchmark curl floor)", "-w", "\n__CODE__%{http_code}", url],
+            capture_output=True, text=True, timeout=timeout + 5)
+        raw = out.stdout
+        status = None
+        if "\n__CODE__" in raw:
+            raw, code = raw.rsplit("\n__CODE__", 1)
+            try:
+                status = int(code.strip())
+            except ValueError:
+                status = None
+        return raw, status, int((time.time() - start) * 1000), None
+    except Exception as e:
+        return "", None, int((time.time() - start) * 1000), str(e)
+
+
+def run_oracle(url):
+    env = dict(os.environ, ORACLE_TIMEOUT_MS=str(ORACLE_TIMEOUT_MS))
+    try:
+        out = subprocess.run(["node", str(ORACLE_JS), url],
+                             capture_output=True, text=True,
+                             timeout=ORACLE_TIMEOUT_MS / 1000 + 20, env=env)
+        data = json.loads(out.stdout.strip() or "{}")
+        return data
+    except Exception as e:
+        return {"ok": False, "text": "", "bytes": 0, "ms": None,
+                "status": None, "err": str(e)}
+
+
+def load_entitled(cfg, host):
+    for p in cfg.get("robots_off_domains", []):
+        p = p.lower().strip()
+        if host == p or host.endswith("." + p):
+            return True
+    return False
+
+
+def main(argv):
+    runid = None
+    only = None
+    providers = ["A", "B", "C", "oracle"]
+    if "--runid" in argv:
+        runid = argv[argv.index("--runid") + 1]
+    if "--only" in argv:
+        only = set(argv[argv.index("--only") + 1].split(","))
+    if "--providers" in argv:
+        providers = argv[argv.index("--providers") + 1].split(",")
+    if not runid:
+        eprint("ERROR: --runid required")
+        return 2
+
+    run_dir = BENCH_HOME / runid
+    run_dir.mkdir(parents=True, exist_ok=True)
+    results_path = run_dir / "results.jsonl"
+    cfg = {}
+    if CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(CONFIG_PATH.read_text())
+        except Exception:
+            pass
+
+    rows = load_corpus()
+    if only:
+        rows = [r for r in rows if r["idx"] in only]
+
+    results = []
+
+    def record(idx, url, cls, provider, success, ms, byts, status, note, text):
+        (run_dir / f"{idx}-{provider}.txt").write_text(text or "")
+        rec = {"idx": idx, "url": url, "class": cls, "provider": provider,
+               "success": bool(success), "ms": ms, "bytes": byts,
+               "status": status, "note": note}
+        results.append(rec)
+        with open(results_path, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        eprint(f"  [{idx} {provider}] success={success} bytes={byts} "
+               f"status={status} ms={ms} {note}")
+
+    for r in rows:
+        idx, url, cls, entitled = r["idx"], r["url"], r["class"], r["entitled"]
+        host = domain_of(url)
+        eprint(f"URL {idx} [{cls}] {url}")
+
+        if "A" in providers:
+            payload, ms, err = scout_scrape(url, {}, SCOUT_DEFAULT_TIMEOUT)
+            if payload is None:
+                record(idx, url, cls, "scout-default", False, ms, 0, None,
+                       f"error: {err}", "")
+            else:
+                md = markdown_of(payload)
+                ok = bool(payload.get("success")) and len(md) >= 200
+                record(idx, url, cls, "scout-default", ok, ms, len(md),
+                       payload.get("status_code"),
+                       f"q={payload.get('quality_score')} err={payload.get('error')}", md)
+
+        if "B" in providers:
+            final = resolve_final_url(url)
+            params = {"use_js": True, "delay_before_return_html": 4}
+            if entitled or load_entitled(cfg, host):
+                params["respect_robots_txt"] = False
+            payload, ms, err = scout_scrape(final, params, SCOUT_HARDENED_TIMEOUT)
+            if payload is None:
+                record(idx, url, cls, "scout-hardened", False, ms, 0, None,
+                       f"error: {err} (final={final})", "")
+            else:
+                md = markdown_of(payload)
+                ok = bool(payload.get("success")) and len(md) >= 200
+                record(idx, url, cls, "scout-hardened", ok, ms, len(md),
+                       payload.get("status_code"),
+                       f"q={payload.get('quality_score')} final={final} "
+                       f"err={payload.get('error')}", md)
+
+        if "C" in providers:
+            raw, status, ms, err = curl_raw(url)
+            ok = bool(raw) and status is not None and 200 <= status < 300
+            record(idx, url, cls, "curl", ok, ms, len(raw or ""), status,
+                   f"err={err}" if err else "", raw)
+
+        if "oracle" in providers:
+            d = run_oracle(url)
+            record(idx, url, cls, "oracle", bool(d.get("ok")), d.get("ms"),
+                   d.get("bytes", 0), d.get("status"),
+                   f"err={d.get('err')}" if d.get("err") else "", d.get("text", ""))
+
+    eprint(f"\nDONE. {len(results)} captures -> {run_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

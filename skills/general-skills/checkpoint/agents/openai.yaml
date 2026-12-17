@@ -1,0 +1,6 @@
+interface:
+  display_name: "Checkpoint"
+  short_description: "Persist task, vault, tracker and Git work"
+  default_prompt: "Use $checkpoint to persist local state, vault knowledge, tracker and Git work, verify each stage, then offer a fresh session."
+policy:
+  allow_implicit_invocation: true

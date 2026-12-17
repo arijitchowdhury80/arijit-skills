@@ -1,0 +1,11 @@
+# Metadata conventions
+
+- Filename: `Track Title (Version or Remix) - Artist.ext`. Keep meaningful version qualifiers, featured credits and clean/explicit/intro identifiers. Do not append the artist twice.
+- Trim leading/trailing whitespace and collapse accidental repeated spaces. Preserve necessary spaces between words, accents, non-Latin scripts and intentional artist styling (e.g. ACRAZE, LISA, ABBA).
+- Remove leading sequence numbers only when they are numbering, not part of the real title. Likewise remove duplicate suffixes only with evidence: `(2)` could be a version or part of a title. Repair punctuation only when the intended text is clear; don't manufacture a missing version description.
+- For renaming, preflight collisions including case-insensitive and Unicode-normalized names. Do not overwrite another file. Keep extensions and actual format unchanged.
+- Strip identifiable uploader/website junk from descriptive tags, not legitimate label/copyright credits. Preserve identifiers only if valid; a website in ISRC is junk. Do not touch binary cue, artwork, analysis or private frames during textual cleanup.
+- Use established release credits. Artist can include a credited composer/producer under distributor conventions; do not blindly replace those credits with singers only. When clearly incorrect, correct the artist field and preserve verified remix attribution in both the version title and remixer field. Record material attribution changes.
+- Year: first supported release year of this particular recording/remix. A later compilation date should not replace it. A remix does not inherit the original song's year. Retain accurate full dates; reduce an unsupported day/month to a verified year. Do not equate upload date with first release unless the creator's announcement establishes it.
+- MP3 usually uses ID3 date fields (TDRC in modern tags; preserve existing version compatibility). MP4/M4A uses ©day; FLAC uses DATE. Inspect actual format and supported tags before writing. Mixed In Key and other DJ apps may cache metadata; verify rather than promise cross-app behavior.
+- No mood/genre/instrument taxonomy changes as a side effect of filename cleanup. Grouping is reserved and must be preserved.

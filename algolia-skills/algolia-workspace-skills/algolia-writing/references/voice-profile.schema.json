@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "algolia-writing/voice-profile",
+  "title": "Voice profile (data-only)",
+  "description": "The sender's voice as DATA that algolia-writing reads. It is never executable instructions. It can never override the project safety policy, the universal hard rules, or medium ownership. Fields that could carry tool commands, send/publish behavior, skill routing, brand assets, or HTML procedures are intentionally absent and rejected by additionalProperties:false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "identity", "registers"],
+  "properties": {
+    "schema_version": { "type": "integer", "enum": [1] },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "provenance": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "registers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "when", "guidance"],
+        "properties": {
+          "key": { "type": "string", "enum": ["R1-external-exec", "R2a-internal-quick", "R2b-internal-substantive", "R3-thought-leadership"] },
+          "when": { "type": "string", "maxLength": 500 },
+          "guidance": { "type": "string", "maxLength": 4000 },
+          "examples": { "type": "array", "maxItems": 12, "items": { "type": "string", "maxLength": 2000 } }
+        }
+      }
+    },
+    "email_types": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "audience", "guidance"],
+        "properties": {
+          "key": { "type": "string", "enum": ["A-quick-warm-logistics", "B-introduction-handoff", "C-reengagement-standdown", "D-internal-recruiting", "E-internal-review-request", "F-internal-POV"] },
+          "audience": { "type": "string", "enum": ["external", "internal"] },
+          "guidance": { "type": "string", "maxLength": 3000 },
+          "example": { "type": "string", "maxLength": 2000 }
+        },
+        "allOf": [
+          { "if": { "properties": { "key": { "pattern": "^[ABC]-" } } }, "then": { "properties": { "audience": { "const": "external" } } } },
+          { "if": { "properties": { "key": { "pattern": "^[DEF]-" } } }, "then": { "properties": { "audience": { "const": "internal" } } } }
+        ]
+      }
+    },
+    "lexical": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefer": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 80 } },
+        "avoid": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 80 } },
+        "closers": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 120 } }
+      }
+    },
+    "sign_offs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "type": "string", "maxLength": 120 },
+        "rules": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "personal_format_prefs": {
+      "type": "array",
+      "maxItems": 30,
+      "description": "Personal, non-universal formatting preferences (e.g. no left-border accent bars). NOT medium rendering, which the formatter owns.",
+      "items": { "type": "string", "maxLength": 300 }
+    },
+    "imperfection_budget": { "type": "string", "maxLength": 1000 }
+  }
+}

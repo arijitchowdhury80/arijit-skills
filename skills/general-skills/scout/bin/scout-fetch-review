@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""
+scout-fetch-review — periodic review over the durable fetch log.
+
+Reads ~/.scout/fetch-log.jsonl, surfaces failure patterns, and proposes
+concrete hardening edits to ~/.scout/fetch-config.json:
+
+  * domains that repeatedly hit robots.txt  -> candidate robots_off_domains
+    (ONLY if we're entitled — proposal, human/agent confirms entitlement)
+  * domains that repeatedly time out / need browser -> known_hard_browser_domains
+  * slow-but-succeeding domains -> timeout tuning hint
+
+By default it REPORTS ONLY (prints a markdown brief + JSON summary). Pass
+--apply to write low-risk, unambiguous changes (add hanging-SPA domains to
+known_hard_browser_domains) back into the config. robots_off additions are
+NEVER auto-applied — entitlement is a human/agent judgment.
+
+Usage:
+    scout-fetch-review [--days N] [--apply] [--json]
+"""
+
+import json
+import os
+import sys
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+SCOUT_HOME = Path(os.path.expanduser("~/.scout"))
+LOG_PATH = SCOUT_HOME / "fetch-log.jsonl"
+CONFIG_PATH = SCOUT_HOME / "fetch-config.json"
+
+# thresholds for pattern detection
+ROBOTS_MIN = 2       # robots blocks before proposing robots_off
+BROWSER_MIN = 2      # escalate-to-browser events before proposing known-hard
+SLOW_MS = 30000      # succeeding-but-slow threshold for a tuning hint
+
+
+def load_records(days):
+    if not LOG_PATH.exists():
+        return []
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    out = []
+    for line in LOG_PATH.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        try:
+            ts = datetime.fromisoformat(r.get("timestamp", ""))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+        except Exception:
+            ts = None
+        if ts is None or ts >= cutoff:
+            out.append(r)
+    return out
+
+
+def analyze(records):
+    per_domain = defaultdict(lambda: {
+        "total": 0, "ok": 0, "robots": 0, "browser": 0, "webfetch": 0,
+        "timeout": 0, "slow_ok": 0, "durations": [],
+    })
+    for r in records:
+        d = r.get("domain") or "(none)"
+        s = per_domain[d]
+        s["total"] += 1
+        note = (r.get("note") or "").lower()
+        fb = r.get("fallback_used")
+        if r.get("success"):
+            s["ok"] += 1
+            dur = r.get("duration_ms")
+            if isinstance(dur, (int, float)):
+                s["durations"].append(dur)
+                if dur >= SLOW_MS:
+                    s["slow_ok"] += 1
+        if "robots" in note or r.get("robots_off"):
+            if "robots" in note:
+                s["robots"] += 1
+        if fb == "browser" or "browser" in note:
+            s["browser"] += 1
+        if fb == "webfetch":
+            s["webfetch"] += 1
+        if "timeout" in note:
+            s["timeout"] += 1
+    return per_domain
+
+
+def build_proposals(per_domain, cfg):
+    robots_off = set(cfg.get("robots_off_domains", []))
+    known_hard = set(cfg.get("known_hard_browser_domains", []))
+    proposals = {"robots_off_candidates": [], "known_hard_candidates": [],
+                 "timeout_tuning": []}
+    for d, s in per_domain.items():
+        if d == "(none)":
+            continue
+        if s["robots"] >= ROBOTS_MIN and d not in robots_off:
+            proposals["robots_off_candidates"].append(
+                {"domain": d, "robots_blocks": s["robots"],
+                 "note": "confirm entitlement before adding"})
+        if (s["browser"] + s["timeout"]) >= BROWSER_MIN and d not in known_hard:
+            proposals["known_hard_candidates"].append(
+                {"domain": d, "browser_escalations": s["browser"],
+                 "timeouts": s["timeout"]})
+        if s["slow_ok"] >= BROWSER_MIN:
+            avg = sum(s["durations"]) / len(s["durations"]) if s["durations"] else 0
+            proposals["timeout_tuning"].append(
+                {"domain": d, "slow_success_count": s["slow_ok"],
+                 "avg_ms": int(avg)})
+    return proposals
+
+
+def render_brief(records, per_domain, proposals, days):
+    lines = []
+    lines.append(f"# Scout fetch-log review — last {days} day(s)")
+    lines.append("")
+    lines.append(f"Records analyzed: **{len(records)}** "
+                 f"across **{len(per_domain)}** domain(s). "
+                 f"Log: `{LOG_PATH}`")
+    lines.append("")
+    if not records:
+        lines.append("_No fetch activity in window. Nothing to harden._")
+        return "\n".join(lines)
+
+    lines.append("## Per-domain outcomes")
+    lines.append("")
+    lines.append("| domain | total | ok | robots | browser-esc | timeout | slow-ok |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for d, s in sorted(per_domain.items(), key=lambda kv: -kv[1]["total"]):
+        lines.append(f"| {d} | {s['total']} | {s['ok']} | {s['robots']} | "
+                     f"{s['browser']} | {s['timeout']} | {s['slow_ok']} |")
+    lines.append("")
+
+    lines.append("## Proposed hardening")
+    lines.append("")
+    rc = proposals["robots_off_candidates"]
+    lines.append("### robots_off candidates (NOT auto-applied — confirm entitlement)")
+    if rc:
+        for c in rc:
+            lines.append(f"- `{c['domain']}` — {c['robots_blocks']} robots blocks. "
+                         f"{c['note']}.")
+    else:
+        lines.append("- none")
+    lines.append("")
+    kh = proposals["known_hard_candidates"]
+    lines.append("### known_hard_browser candidates (Scout keeps failing -> route to browser)")
+    if kh:
+        for c in kh:
+            lines.append(f"- `{c['domain']}` — {c['browser_escalations']} browser "
+                         f"escalations, {c['timeouts']} timeouts.")
+    else:
+        lines.append("- none")
+    lines.append("")
+    tt = proposals["timeout_tuning"]
+    lines.append("### timeout tuning hints")
+    if tt:
+        for c in tt:
+            lines.append(f"- `{c['domain']}` — {c['slow_success_count']} slow "
+                         f"successes, avg {c['avg_ms']}ms. Consider raising its "
+                         f"timeout_ms override.")
+    else:
+        lines.append("- none")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def apply_low_risk(proposals, cfg):
+    """Auto-apply only known_hard additions (unambiguous, reversible)."""
+    changed = []
+    kh = set(cfg.get("known_hard_browser_domains", []))
+    for c in proposals["known_hard_candidates"]:
+        if c["domain"] not in kh:
+            kh.add(c["domain"])
+            changed.append(c["domain"])
+    if changed:
+        cfg["known_hard_browser_domains"] = sorted(kh)
+        CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n")
+    return changed
+
+
+def main(argv):
+    days = 7
+    if "--days" in argv:
+        try:
+            days = int(argv[argv.index("--days") + 1])
+        except Exception:
+            pass
+    cfg = {}
+    if CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(CONFIG_PATH.read_text())
+        except Exception:
+            cfg = {}
+
+    records = load_records(days)
+    per_domain = analyze(records)
+    proposals = build_proposals(per_domain, cfg)
+
+    if "--json" in argv:
+        print(json.dumps({"records": len(records),
+                          "per_domain": per_domain,
+                          "proposals": proposals}, indent=2))
+    else:
+        print(render_brief(records, per_domain, proposals, days))
+
+    if "--apply" in argv:
+        changed = apply_low_risk(proposals, cfg)
+        if changed:
+            print(f"\nAPPLIED: added to known_hard_browser_domains -> {changed}")
+        else:
+            print("\nAPPLIED: no low-risk changes to make.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

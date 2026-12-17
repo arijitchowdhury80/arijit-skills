@@ -1,7 +1,8 @@
 #!/bin/bash
 # Arijit Skills — Claude Code installer
 #
-# Installs every skill in skills/ to ~/.claude/skills/.
+# Links every skill in skills/ into ~/.claude/skills/.
+# The archived algolia-skills/ folder is never installed.
 #
 # This script does NOT hardcode a skill list or a skill count. It reads the
 # filesystem. The previous version hardcoded both, drifted from reality, and
@@ -61,9 +62,11 @@ install_group() {
   echo ""
 }
 
-install_group "$SOURCE_DIR/algolia-audit-skills"    "Audit pipeline"
-install_group "$SOURCE_DIR/algolia-branding-skills" "Brand & marketing"
-install_group "$SOURCE_DIR/general-skills"          "General tools"
+# Every group folder under skills/ (a folder of skill folders) is installed.
+for group_dir in "$SOURCE_DIR"/*/; do
+  [ -f "$group_dir/SKILL.md" ] && continue
+  install_group "${group_dir%/}" "$(basename "$group_dir")"
+done
 
 # Skills that sit directly under skills/ rather than in a group folder.
 # The previous installer only walked the three group folders, so these were
@@ -82,36 +85,8 @@ echo "────────────────────────�
 echo ""
 echo "  Type / in Claude Code to see the commands."
 echo ""
-echo "  Brand & marketing skills read their brand data from one place:"
-echo "    $SKILLS_DIR/algolia-shared-reference/brand-core/"
-echo "  Edit a value there and every branding skill picks it up."
-echo "  That folder is also distributable on its own — see"
-echo "  skills/algolia-branding-skills/README.md"
+echo "  Archived Algolia skills (algolia-skills/) are not installed."
 echo ""
-
-# ── Audit pipeline prerequisites ──────────────────────
-# Only relevant if you intend to run the audit pipeline. The brand and
-# marketing skills need none of this.
-SETTINGS_FILE="$HOME/.claude/settings.json"
-MCP_MISSING=()
-for mcp in chrome apify yahoo; do
-  grep -q "$mcp" "$SETTINGS_FILE" 2>/dev/null || MCP_MISSING+=("$mcp")
-done
-
-if [ ${#MCP_MISSING[@]} -gt 0 ]; then
-  echo "  Note: the audit pipeline expects these MCP servers, not found in settings.json:"
-  printf '    - %s\n' "${MCP_MISSING[@]}"
-  echo "  Ignore this if you only want the brand & marketing skills."
-  echo ""
-fi
-
-# ── Audit workspace ───────────────────────────────────
-if [ -z "$ALGOLIA_AUDIT_DIR" ]; then
-  echo "  Optional: set ALGOLIA_AUDIT_DIR to choose where audit runs are stored."
-  echo "    export ALGOLIA_AUDIT_DIR=\"\$HOME/Documents/Algolia Search Audits\""
-  echo "  Not needed for the brand & marketing skills."
-  echo ""
-fi
 
 echo "Done."
 echo ""

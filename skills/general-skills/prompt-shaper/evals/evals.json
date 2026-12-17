@@ -20,13 +20,13 @@
       "id": 1,
       "name": "self-corrections",
       "kind": "positive",
-      "prompt": "i want to add a weekly digest email to my gws setup, send it friday evening no wait sunday evening is better, that summarizes my calendar for the coming week plus any unread emails that look important, use the tone of voice skill for the writing, actually no scratch that, tone skill is for outbound stuff to customers, this is just for me so plain writing is fine, and it must never send anything to anyone else, only to me at arijit.chowdhury@gmail.com. maybe also pull in my kanban tasks from hermes into the digest? not sure if that is easy, if it is a pain just skip it, not worth it.",
+      "prompt": "i want to add a weekly digest email to my gws setup, send it friday evening no wait sunday evening is better, that summarizes my calendar for the coming week plus any unread emails that look important, use the tone of voice skill for the writing, actually no scratch that, tone skill is for outbound stuff to customers, this is just for me so plain writing is fine, and it must never send anything to anyone else, only to me at owner@example.com. maybe also pull in my kanban tasks from hermes into the digest? not sure if that is easy, if it is a pain just skip it, not worth it.",
       "expected_output": "Both self-corrections honored (sunday not friday; plain writing not tone skill, dead options never appear as requirements); conditional kanban scope preserved as conditional; only-to-me constraint captured; inventory + questions-first + original_input + coverage map + routing; no execution.",
       "assertions": [
         "requirements say Sunday evening; Friday appears only inside original_input",
         "requirements do not invoke the tone-of-voice skill",
         "kanban item is marked conditional/optional, not dropped and not required",
-        "constraint: recipient is only arijit.chowdhury@gmail.com",
+        "constraint: recipient is only owner@example.com",
         "precedence line present directly above original_input"
       ]
     },

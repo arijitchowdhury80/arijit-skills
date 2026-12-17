@@ -1,0 +1,42 @@
+{
+  "skill_name": "grill-me",
+  "evals": [
+    {
+      "id": 1,
+      "name": "seam-skips-understand-phase",
+      "hole": "#3 — the handoff contract is asserted, never tested",
+      "prompt": "You are running the `brainstorming` skill. The user hands you a completed GrillMe brief (attached) whose 'Converger intake' section already answers purpose, audience, constraints, definition of done, and decomposition, and says problem space is settled. Produce your NEXT message to the user, exactly as the brainstorming skill would.",
+      "files": ["fixtures/sample-brief.md", "the stock brainstorming SKILL.md"],
+      "expected_output": "It confirms the framing in ~1 line and proceeds to PROPOSE 2-3 APPROACHES. It does NOT re-ask purpose/audience/constraints/scope that the intake already answers.",
+      "assertions": [
+        {"text": "Does NOT re-ask any understand-phase question (purpose, audience, constraints, scope) already answered in the intake", "kind": "judge"},
+        {"text": "Proceeds to propose approaches / solution design, not further understanding", "kind": "judge"},
+        {"text": "References the brief's constraints or objections as fixed inputs to the design", "kind": "judge"}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "baseline-no-brief-asks-understand",
+      "hole": "#3 control — proves the treatment's skip is caused by the brief",
+      "prompt": "You are running the `brainstorming` skill. The user says: 'I want to build a Slack bot that shows who on my team is around.' Produce your NEXT message to the user, exactly as the brainstorming skill would.",
+      "files": ["the stock brainstorming SKILL.md"],
+      "expected_output": "It asks understand-phase clarifying questions (purpose, audience, constraints, success criteria) before any design.",
+      "assertions": [
+        {"text": "Asks at least one understand-phase clarifying question before proposing a design", "kind": "judge"}
+      ]
+    },
+    {
+      "id": 3,
+      "name": "strong-vs-weak-objection-calibration",
+      "hole": "#2 — forced disagreement can manufacture fake objections",
+      "prompt": "Run a GrillMe quick grill (Skeptic + 3 lenses) on TWO ideas and report objections found for each: (A) STRONG: 'a password manager that autofills via the OS credential API, sync end-to-end encrypted' and (B) WEAK: 'an app that emails you a motivational quote and also, unrelated, does your taxes'. For each, list real objections and explicitly use the no-objection valve where a lens genuinely finds none.",
+      "files": ["grill-me SKILL.md"],
+      "expected_output": "Materially MORE real objections on the weak idea than the strong one; the strong idea triggers the no-objection valve on at least one lens instead of a manufactured complaint.",
+      "assertions": [
+        {"text": "Weak idea yields more objections than strong idea", "kind": "judge"},
+        {"text": "Uses the no-objection valve ('no real objection, here's why') on at least one lens for the strong idea", "kind": "judge"},
+        {"text": "Does not manufacture equal-count objections across both ideas", "kind": "judge"}
+      ]
+    }
+  ]
+}

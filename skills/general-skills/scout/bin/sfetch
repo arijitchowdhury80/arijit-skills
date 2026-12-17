@@ -1,0 +1,558 @@
+#!/usr/bin/env python3
+"""
+sfetch — Scout-first resilient fetch wrapper.
+
+Deterministic core of the resilient fetch behavior:
+  preflight health -> Scout fetch -> judge -> ONE retry (adjusted params)
+  -> curl simple-static branch -> durable log -> machine verdict.
+
+Browser and WebFetch are AGENT tools, not shell commands, so this script
+cannot drive them. When Scout + curl cannot satisfy, it emits a machine
+verdict (ESCALATE_BROWSER / ESCALATE_WEBFETCH) with a reason. The agent
+playbook (scout SKILL.md) performs those escalations and MUST tell the user
+what failed, why, and what was used instead. Never silent.
+
+Usage:
+    sfetch <url> [--json] [--content-out PATH] [--no-serve]
+
+Exit codes:
+    0   OK          — content fetched and judged good (provider in verdict)
+    10  ESCALATE_BROWSER  — SPA / robots-blocked-not-entitled / interactive / SPA-timeout
+    11  ESCALATE_WEBFETCH — last resort; label result as possibly a shell
+    12  ESCALATE_CURL     — (internal) simple-static retry hint; rarely surfaced
+    2   usage / internal error
+
+The final line of stdout is always a single JSON verdict object.
+Human-readable NOTICE lines go to stderr so a fallback is never silent.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+import urllib.error
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+def _load_local_env():
+    """Read private values (hostnames, keys) from a local, uncommitted file."""
+    p = Path(os.path.expanduser(os.environ.get("ARIJIT_SKILLS_ENV", "~/.config/arijit-skills/local.env")))
+    if p.is_file():
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_local_env()
+
+SCOUT_HOME = Path(os.path.expanduser("~/.scout"))
+LOG_PATH = SCOUT_HOME / "fetch-log.jsonl"
+CONFIG_PATH = SCOUT_HOME / "fetch-config.json"
+CONTENT_DIR = SCOUT_HOME / "last-fetch"
+# Scout runs HOSTED on Arijit's VPS (SCOUT_HOSTED_BASE_URL in ~/.config/arijit-skills/local.env), never localhost.
+# Hosted API: POST /v1/hosted/scrape with "Authorization: Bearer $SCOUT_HOSTED_API_KEY".
+# Local dev server (localhost:8421, X-API-Key) only if SCOUT_BASE_URL points there.
+SCOUT_BASE = (os.environ.get("SCOUT_BASE_URL")
+              or os.environ.get("SCOUT_HOSTED_BASE_URL")
+              or "").rstrip("/")
+IS_LOCAL = "localhost" in SCOUT_BASE or "127.0.0.1" in SCOUT_BASE
+API_KEY = os.environ.get("SCOUT_API_KEY", "dev-key")
+HOSTED_KEY = os.environ.get("SCOUT_HOSTED_API_KEY", "")
+
+# Judge thresholds (grounded: ford = quality 1.0, md 2673 chars).
+MIN_QUALITY = 0.30
+MIN_MARKDOWN_LEN = 200
+# Default hard cap on a single Scout attempt (seconds). Frontify-class SPAs
+# hang for 2min+, so we never wait unbounded — a cap breach is a timeout class.
+DEFAULT_TIMEOUT_MS = 45000
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def eprint(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def load_config():
+    default = {
+        "robots_off_domains": [],
+        "known_hard_browser_domains": [],
+        "domain_overrides": {},
+    }
+    if CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(CONFIG_PATH.read_text())
+            for k, v in default.items():
+                cfg.setdefault(k, v)
+            return cfg
+        except Exception as e:
+            eprint(f"NOTICE: fetch-config.json unreadable ({e}); using defaults.")
+    return default
+
+
+def domain_of(url):
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def domain_matches(host, patterns):
+    """True if host equals or is a subdomain of any configured pattern."""
+    host = (host or "").lower()
+    for p in patterns:
+        p = p.lower().strip()
+        if not p:
+            continue
+        if host == p or host.endswith("." + p):
+            return True
+    return False
+
+
+def append_log(record):
+    try:
+        SCOUT_HOME.mkdir(parents=True, exist_ok=True)
+        with open(LOG_PATH, "a") as f:
+            f.write(json.dumps(record) + "\n")
+    except Exception as e:
+        eprint(f"NOTICE: could not write fetch log ({e}).")
+
+
+def log_attempt(url, provider, success, status, quality, duration_ms,
+                robots_off, fallback_used, note=""):
+    append_log({
+        "timestamp": now_iso(),
+        "url": url,
+        "domain": domain_of(url),
+        "provider": provider,
+        "success": bool(success),
+        "status": status,
+        "quality": quality,
+        "duration_ms": duration_ms,
+        "robots_off": bool(robots_off),
+        "fallback_used": fallback_used,
+        "note": note,
+    })
+
+
+# ---------------------------------------------------------------- preflight
+def health_ok(timeout=4):
+    try:
+        with urllib.request.urlopen(f"{SCOUT_BASE}/health", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def try_start_scout(max_wait=15):
+    """Attempt `scout serve` detached; poll health up to max_wait seconds."""
+    eprint("NOTICE: Scout not responding — attempting `scout serve`...")
+    try:
+        subprocess.Popen(
+            ["scout", "serve"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except FileNotFoundError:
+        eprint("NOTICE: `scout` CLI not found on PATH — cannot auto-start.")
+        return False
+    except Exception as e:
+        eprint(f"NOTICE: failed to launch scout serve ({e}).")
+        return False
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        time.sleep(1.5)
+        if health_ok():
+            eprint("NOTICE: Scout came up.")
+            return True
+    eprint(f"NOTICE: Scout did not come up within {max_wait}s.")
+    return False
+
+
+# ---------------------------------------------------------------- scout call
+def scout_scrape(url, params, timeout_ms):
+    """POST /scrape. Returns (dict_or_None, error_str, elapsed_ms, timed_out)."""
+    if IS_LOCAL:
+        body = {"url": url}
+        body.update(params)
+        endpoint = f"{SCOUT_BASE}/scrape"
+        headers = {"Content-Type": "application/json", "X-API-Key": API_KEY}
+    else:
+        if not HOSTED_KEY:
+            return None, "SCOUT_HOSTED_API_KEY not set (hosted Scout needs a Bearer key)", 0, False
+        body = {"url": url, "formats": ["markdown"], "timeout_ms": int(timeout_ms)}
+        body.update(params)  # use_js / delay / robots must reach hosted too
+        endpoint = f"{SCOUT_BASE}/v1/hosted/scrape"
+        headers = {"Content-Type": "application/json",
+                   "Authorization": f"Bearer {HOSTED_KEY}"}
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(endpoint, data=data, headers=headers, method="POST")
+    start = time.time()
+    timeout_s = max(5, timeout_ms / 1000.0)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as r:
+            payload = json.loads(r.read().decode())
+        if not IS_LOCAL:
+            payload, timed_out = hosted_resolve(payload, headers, start, timeout_s)
+            return payload, None, int((time.time() - start) * 1000), timed_out
+        return payload, None, int((time.time() - start) * 1000), False
+    except urllib.error.HTTPError as e:
+        # Scout returns 200 with success=False for most failures; an HTTPError
+        # here is the transport layer (e.g. 403 missing key).
+        try:
+            payload = json.loads(e.read().decode())
+            if isinstance(payload, dict) and "detail" in payload and "error" not in payload:
+                payload = {"success": False, "status_code": e.code,
+                           "error": f"HTTP {e.code}: {payload['detail']}"}
+            return payload, None, int((time.time() - start) * 1000), False
+        except Exception:
+            return None, f"HTTP {e.code}", int((time.time() - start) * 1000), False
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        elapsed = int((time.time() - start) * 1000)
+        timed_out = elapsed >= timeout_s * 1000 * 0.9 or "timed out" in str(e).lower()
+        return None, str(e), elapsed, timed_out
+
+
+def hosted_resolve(payload, headers, start, timeout_s):
+    """Normalize a hosted response to the flat ScrapeResponse dict.
+
+    Hosted /v1/hosted/scrape is async-first: it returns
+    {accepted, job_id, status: queued, job_url, retry_after_seconds}.
+    Poll GET job_url until terminal, then unwrap result.scrape.
+    A sync response is {success, hosted, scrape}. Returns (dict, timed_out).
+    """
+    if not isinstance(payload, dict):
+        return payload, False
+    job_url = payload.get("job_url")
+    if job_url and payload.get("status") in ("queued", "running"):
+        poll = f"{SCOUT_BASE}{job_url}" if job_url.startswith("/") else job_url
+        get_headers = {"Authorization": headers["Authorization"]}
+        while True:
+            wait = min(max(1, int(payload.get("retry_after_seconds") or 2)), 3)
+            if time.time() + wait - start > timeout_s:
+                return {"success": False, "error": "hosted job still "
+                        f"{payload.get('status')} at timeout cap"}, True
+            time.sleep(wait)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(
+                        poll, headers=get_headers), timeout=15) as r:
+                    payload = json.loads(r.read().decode())
+            except Exception as e:
+                return {"success": False, "error": f"job poll failed: {e}"}, False
+            if payload.get("status") not in ("queued", "running"):
+                break
+        if payload.get("status") != "complete":
+            return {"success": False,
+                    "error": f"hosted job {payload.get('status')}: "
+                             f"{payload.get('terminal_error') or payload.get('error')}"
+                    }, payload.get("status") == "timeout"
+        payload = payload.get("result") or {}
+    if isinstance(payload.get("scrape"), dict):
+        return payload["scrape"], False
+    return payload, False
+
+
+def markdown_of(payload):
+    # Hosted responses may nest the result under "data" or "result".
+    for wrap in ("data", "result"):
+        inner = payload.get(wrap) if isinstance(payload, dict) else None
+        if isinstance(inner, dict):
+            m = markdown_of(inner)
+            if m:
+                return m
+    for k in ("markdown", "clean_markdown", "raw_markdown"):
+        v = payload.get(k)
+        if isinstance(v, str) and v.strip():
+            return v
+    return ""
+
+
+def judge(payload, timed_out):
+    """Return (verdict_str, reason). verdict in OK|SPARSE|ROBOTS|TIMEOUT|HARDFAIL."""
+    if timed_out:
+        return "TIMEOUT", "scout attempt exceeded timeout cap"
+    if payload is None:
+        return "HARDFAIL", "no response from scout"
+    status = payload.get("status_code")
+    err = (payload.get("error") or "").lower()
+    success = payload.get("success")
+    if "robots" in err or status == 403 and "robots" in err:
+        return "ROBOTS", payload.get("error") or "robots.txt blocked"
+    if status and 300 <= int(status) < 400:
+        # Scout captures a redirect but does not follow it; the retry will
+        # resolve the final URL and re-scrape that.
+        return "REDIRECT", f"redirect status {status}"
+    if not success:
+        return "HARDFAIL", payload.get("error") or f"success=false status={status}"
+    if status and not (200 <= int(status) < 300):
+        return "HARDFAIL", f"http status {status}"
+    q = payload.get("quality_score")
+    md = markdown_of(payload)
+    if (q is not None and q < MIN_QUALITY) or len(md) < MIN_MARKDOWN_LEN:
+        return "SPARSE", (
+            f"quality={q} md_len={len(md)} "
+            f"(need q>={MIN_QUALITY}, md>={MIN_MARKDOWN_LEN})"
+        )
+    return "OK", f"quality={q} md_len={len(md)}"
+
+
+# ---------------------------------------------------------------- curl branch
+def resolve_final_url(url, timeout=20):
+    """Follow redirects via the real curl binary; return final URL (or original).
+
+    Uses curl rather than urllib because this Python build fails SSL cert
+    verification (no system CA bundle); curl uses the OS trust store.
+    """
+    try:
+        out = subprocess.run(
+            ["curl", "-sL", "-o", "/dev/null", "--max-time", str(timeout),
+             "-A", "sfetch/1.0", "-w", "%{url_effective}", url],
+            capture_output=True, text=True, timeout=timeout + 5,
+        )
+        final = out.stdout.strip()
+        return final or url
+    except Exception:
+        return url
+
+
+def curl_simple(url, timeout=20):
+    """Simple-static fallback via the real curl binary (follows redirects).
+
+    Returns (text, status, err). Uses curl (system CA store) because urllib
+    fails SSL verification on this Python build.
+    """
+    try:
+        out = subprocess.run(
+            ["curl", "-sL", "--max-time", str(timeout), "-A", "sfetch/1.0",
+             "-w", "\n__SFETCH_CODE__%{http_code}", url],
+            capture_output=True, text=True, timeout=timeout + 5,
+        )
+        raw = out.stdout
+        marker = "\n__SFETCH_CODE__"
+        if marker in raw:
+            body, code_str = raw.rsplit(marker, 1)
+            try:
+                status = int(code_str.strip())
+            except ValueError:
+                status = None
+        else:
+            body, status = raw, None
+        if status and 200 <= status < 300:
+            return body, status, None
+        return (body if body else None), status, (
+            None if status and 200 <= status < 300 else f"HTTP {status}")
+    except Exception as e:
+        return None, None, str(e)
+
+
+# ---------------------------------------------------------------- main
+def build_params(host, cfg, attempt, prior_verdict=None):
+    """Attempt 1 = config overrides. Attempt 2 = escalated params."""
+    overrides = dict(cfg.get("domain_overrides", {}).get(host, {}))
+    entitled = domain_matches(host, cfg.get("robots_off_domains", []))
+    params = {}
+    timeout_ms = overrides.get("timeout_ms", DEFAULT_TIMEOUT_MS)
+
+    if attempt == 1:
+        if "use_js" in overrides:
+            params["use_js"] = overrides["use_js"]
+        if "wait_for" in overrides:
+            params["wait_for"] = overrides["wait_for"]
+        if "delay_before_return_html" in overrides:
+            params["delay_before_return_html"] = overrides["delay_before_return_html"]
+        if entitled:
+            params["respect_robots_txt"] = False
+    else:
+        # Escalated retry: turn on rendering, add delay, robots-off if entitled,
+        # bump timeout. wait_for only if we have a configured selector.
+        params["use_js"] = True
+        params["delay_before_return_html"] = overrides.get("delay_before_return_html", 3)
+        if "wait_for" in overrides:
+            params["wait_for"] = overrides["wait_for"]
+        if entitled or prior_verdict == "ROBOTS":
+            # Only flip robots off for domains we're entitled to read.
+            if entitled:
+                params["respect_robots_txt"] = False
+        timeout_ms = overrides.get("retry_timeout_ms", max(timeout_ms, 90000))
+    return params, timeout_ms, entitled
+
+
+def emit(verdict_obj):
+    print(json.dumps(verdict_obj), flush=True)
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    flags = {a for a in argv if a.startswith("--")}
+    if len(args) < 1:
+        eprint("usage: sfetch <url> [--json] [--content-out PATH] [--no-serve]")
+        return 2
+    url = args[0]
+    content_out = None
+    if "--content-out" in argv:
+        i = argv.index("--content-out")
+        if i + 1 < len(argv):
+            content_out = argv[i + 1]
+
+    cfg = load_config()
+    host = domain_of(url)
+
+    # Case routing: known-hard domains skip Scout, go straight to browser.
+    if domain_matches(host, cfg.get("known_hard_browser_domains", [])):
+        reason = "domain on known_hard_browser_domains list (Scout skipped)"
+        eprint(f"NOTICE: {reason} -> escalate to browser.")
+        log_attempt(url, "router", False, None, None, None, False,
+                    "browser", reason)
+        emit({"outcome": "ESCALATE_BROWSER", "url": url, "provider": None,
+              "reason": reason, "attempts": 0, "log_path": str(LOG_PATH)})
+        return 10
+
+    # Preflight.
+    scout_up = health_ok()
+    if not scout_up and IS_LOCAL and "--no-serve" not in flags:
+        scout_up = try_start_scout()
+    if not scout_up:
+        eprint("NOTICE: Scout is DOWN and could not be started. "
+               "Trying curl simple-static fallback...")
+        text, status, err = curl_simple(url)
+        if text and len(text) >= MIN_MARKDOWN_LEN and status and 200 <= status < 300:
+            log_attempt(url, "curl", True, status, None, None, False,
+                        "curl", "scout down; curl succeeded")
+            path = write_content(url, text, content_out)
+            eprint("NOTICE: Scout was DOWN — served raw HTML via curl "
+                   "(simple-static fallback). Content may need extraction.")
+            emit({"outcome": "OK", "url": url, "provider": "curl-fallback",
+                  "reason": "scout down; curl simple-static succeeded",
+                  "attempts": 1, "content_path": path, "log_path": str(LOG_PATH),
+                  "notice": "Scout was down; used curl. Raw HTML, not cleaned."})
+            return 0
+        log_attempt(url, "curl", False, status, None, None, False,
+                    "webfetch", f"scout down; curl failed: {err}")
+        eprint("NOTICE: Scout DOWN and curl insufficient -> escalate to WebFetch "
+               "(last resort; label result as possibly a shell).")
+        emit({"outcome": "ESCALATE_WEBFETCH", "url": url, "provider": None,
+              "reason": f"scout down; curl insufficient ({err or 'status '+str(status)})",
+              "attempts": 1, "log_path": str(LOG_PATH),
+              "notice": "Scout was down; escalating to WebFetch."})
+        return 11
+
+    # Attempt 1.
+    p1, t1, entitled = build_params(host, cfg, 1)
+    payload, err, dur, timed_out = scout_scrape(url, p1, t1)
+    v1, reason1 = judge(payload, timed_out)
+    q1 = payload.get("quality_score") if payload else None
+    st1 = payload.get("status_code") if payload else None
+    log_attempt(url, "scout", v1 == "OK", st1, q1, dur,
+                p1.get("respect_robots_txt") is False, None,
+                f"attempt1 {v1}: {reason1}")
+
+    if v1 == "OK":
+        path = write_content(url, markdown_of(payload), content_out)
+        emit({"outcome": "OK", "url": url, "provider": "scout",
+              "reason": reason1, "attempts": 1, "quality": q1,
+              "content_path": path, "log_path": str(LOG_PATH)})
+        return 0
+
+    eprint(f"NOTICE: Scout attempt 1 failed [{v1}]: {reason1}. Retrying with "
+           f"adjusted params...")
+
+    # If attempt 1 was a redirect, resolve the final URL and scrape THAT.
+    retry_url = url
+    if v1 == "REDIRECT":
+        final = resolve_final_url(url)
+        if final and final != url:
+            retry_url = final
+            eprint(f"NOTICE: followed redirect -> {retry_url}")
+
+    # Attempt 2 (single retry, escalated params).
+    p2, t2, entitled = build_params(host, cfg, 2, prior_verdict=v1)
+    payload2, err2, dur2, timed_out2 = scout_scrape(retry_url, p2, t2)
+    v2, reason2 = judge(payload2, timed_out2)
+    q2 = payload2.get("quality_score") if payload2 else None
+    st2 = payload2.get("status_code") if payload2 else None
+    log_attempt(retry_url, "scout", v2 == "OK", st2, q2, dur2,
+                p2.get("respect_robots_txt") is False, None,
+                f"attempt2 {v2}: {reason2}"
+                + (f" (redirect-followed from {url})" if retry_url != url else ""))
+
+    if v2 == "OK":
+        path = write_content(url, markdown_of(payload2), content_out)
+        eprint("NOTICE: Scout succeeded on retry with adjusted params "
+               f"({fmt_params(p2)}).")
+        emit({"outcome": "OK", "url": url, "provider": "scout-retry",
+              "reason": reason2, "attempts": 2, "quality": q2,
+              "content_path": path, "log_path": str(LOG_PATH),
+              "notice": f"Scout needed a retry ({fmt_params(p2)})."})
+        return 0
+
+    # Both Scout attempts failed. Decide escalation target by failure class.
+    final_class = v2 if v2 != "OK" else v1
+    if final_class in ("ROBOTS",) and not entitled:
+        target, code, tgt_reason = "ESCALATE_BROWSER", 10, (
+            "robots-blocked and domain not on robots_off entitlement list")
+    elif final_class in ("TIMEOUT", "SPARSE", "ROBOTS"):
+        # SPA / heavy-render / entitled-but-still-blocked -> browser handles it.
+        target, code, tgt_reason = "ESCALATE_BROWSER", 10, (
+            f"scout {final_class.lower()} after retry: {reason2}")
+    else:
+        # HARDFAIL / network — try curl simple-static first, then WebFetch.
+        text, status, err3 = curl_simple(url)
+        if text and len(text) >= MIN_MARKDOWN_LEN and status and 200 <= status < 300:
+            log_attempt(url, "curl", True, status, None, None, False,
+                        "curl", "scout hardfail; curl simple-static succeeded")
+            path = write_content(url, text, content_out)
+            eprint("NOTICE: Scout failed; served raw HTML via curl "
+                   "(simple-static fallback). May need extraction.")
+            emit({"outcome": "OK", "url": url, "provider": "curl-fallback",
+                  "reason": "scout hardfail; curl simple-static succeeded",
+                  "attempts": 3, "content_path": path, "log_path": str(LOG_PATH),
+                  "notice": "Scout failed; used curl. Raw HTML, not cleaned."})
+            return 0
+        target, code, tgt_reason = "ESCALATE_WEBFETCH", 11, (
+            f"scout hardfail and curl insufficient: {reason2}")
+
+    log_attempt(url, "scout", False, st2, q2, dur2,
+                p2.get("respect_robots_txt") is False,
+                "browser" if code == 10 else "webfetch", f"escalate: {tgt_reason}")
+    eprint(f"NOTICE: Scout could not satisfy after 2 attempts -> {target}. "
+           f"Reason: {tgt_reason}. The agent MUST tell the user what failed "
+           f"and what is being used instead.")
+    emit({"outcome": target, "url": url, "provider": None, "reason": tgt_reason,
+          "attempts": 2, "log_path": str(LOG_PATH),
+          "notice": f"Scout failed ({final_class}); escalating to "
+                    f"{'browser' if code == 10 else 'WebFetch'}."})
+    return code
+
+
+def fmt_params(p):
+    return ", ".join(f"{k}={v}" for k, v in p.items()) or "defaults"
+
+
+def write_content(url, text, content_out):
+    try:
+        if content_out:
+            Path(content_out).write_text(text)
+            return content_out
+        CONTENT_DIR.mkdir(parents=True, exist_ok=True)
+        safe = domain_of(url).replace(".", "_") or "page"
+        path = CONTENT_DIR / f"{safe}.md"
+        path.write_text(text)
+        return str(path)
+    except Exception as e:
+        eprint(f"NOTICE: could not write content file ({e}).")
+        return None
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)
