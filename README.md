@@ -121,7 +121,7 @@ The installer links each skill folder into `~/.claude/skills/`; the group folder
 | `prompt-shaper` | Use when the user sends a large unstructured stream-of-consciousness message, multi-paragraph rambling, dictation-style text, mixed topics and asides in one blob, or when a hook flags LARGE UNSTRUCTUR… |
 | `record-knowledge` | ALWAYS invoke when the user says 'record this', 'record-knowledge new', 'ingest', 'create a wiki', 'initialize a project wiki', 'log a build step', or 'capture this decision'. |
 | [`scout`](skills/general-skills/scout/README.md) | Use Scout to scrape, crawl, extract, screenshot, or prepare Algolia-ready product records from public websites. |
-| [`sketch-explainer`](skills/general-skills/sketch-explainer/README.md) | Generates hand-drawn explainer diagram prompts and images for technical or non-technical topics, including restrained executive strategy sketches. |
+| [`sketch-explainer`](skills/general-skills/sketch-explainer/README.md) | Makes hand-drawn explainer diagrams (watercolour-and-ink, executive-ready) that show how a system, process, decision or idea works, for business and technical readers. |
 | `source-command-scout` | Migrated source command `scout` |
 | `source-command-session` | Migrated source command `session` |
 
